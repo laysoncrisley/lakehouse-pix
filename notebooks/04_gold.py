@@ -76,28 +76,32 @@
 # MAGIC   FROM silver_fechada
 # MAGIC   GROUP BY mes, uf, regiao
 # MAGIC )
-# MAGIC SELECT mes,
-# MAGIC        uf,
-# MAGIC        regiao,
-# MAGIC        municipios,
-# MAGIC        vl_recebido,
-# MAGIC        vl_recebido_pj,
-# MAGIC        round(100 * try_divide(vl_recebido_pj, vl_recebido), 2)  AS pct_recebido_pj,
-# MAGIC        vl_pago,
-# MAGIC        vl_pago_pj,
-# MAGIC        round(100 * try_divide(vl_pago_pj, vl_pago), 2)          AS pct_pago_pj,
-# MAGIC        transacoes_recebidas_pj,
-# MAGIC        empresas_recebedoras,
-# MAGIC        empresas_pagadoras,
-# MAGIC        round(100 * (try_divide(vl_recebido_pj,
-# MAGIC                     lag(vl_recebido_pj, 12) OVER (PARTITION BY uf ORDER BY mes)) - 1), 1) AS crescimento_12m_pct
-# MAGIC FROM por_uf
-# MAGIC ORDER BY uf, mes;
+# MAGIC SELECT p.mes,
+# MAGIC        p.uf,
+# MAGIC        p.regiao,
+# MAGIC        p.municipios,
+# MAGIC        p.vl_recebido,
+# MAGIC        p.vl_recebido_pj,
+# MAGIC        round(100 * try_divide(p.vl_recebido_pj, p.vl_recebido), 2)  AS pct_recebido_pj,
+# MAGIC        p.vl_pago,
+# MAGIC        p.vl_pago_pj,
+# MAGIC        round(100 * try_divide(p.vl_pago_pj, p.vl_pago), 2)          AS pct_pago_pj,
+# MAGIC        p.transacoes_recebidas_pj,
+# MAGIC        p.empresas_recebedoras,
+# MAGIC        p.empresas_pagadoras,
+# MAGIC        -- o mês de comparação é casado pela data (add_months), e não pela posição: lag(…, 12) conta linhas, e um mês
+# MAGIC        -- faltando numa UF desalinharia a comparação sem avisar. Aqui, mês faltando dá nulo
+# MAGIC        round(100 * (try_divide(p.vl_recebido_pj, a.vl_recebido_pj) - 1), 1) AS crescimento_12m_pct
+# MAGIC FROM por_uf p
+# MAGIC LEFT JOIN por_uf a
+# MAGIC   ON a.uf = p.uf
+# MAGIC  AND a.mes = add_months(p.mes, -12)
+# MAGIC ORDER BY p.uf, p.mes;
 # MAGIC
 # MAGIC ALTER TABLE pix.gold.adocao_pj_por_uf ALTER COLUMN pct_recebido_pj     COMMENT 'Percentual das entradas de Pix na UF que foi para empresas';
 # MAGIC ALTER TABLE pix.gold.adocao_pj_por_uf ALTER COLUMN pct_pago_pj         COMMENT 'Percentual das saídas de Pix da UF pago por empresas';
 # MAGIC ALTER TABLE pix.gold.adocao_pj_por_uf ALTER COLUMN empresas_recebedoras COMMENT 'Soma, por município, das empresas distintas que receberam. Empresa em 2 municípios conta 2 vezes';
-# MAGIC ALTER TABLE pix.gold.adocao_pj_por_uf ALTER COLUMN crescimento_12m_pct COMMENT 'Variação do valor recebido por empresas contra o mesmo mês do ano anterior. Nulo nos 12 primeiros meses';
+# MAGIC ALTER TABLE pix.gold.adocao_pj_por_uf ALTER COLUMN crescimento_12m_pct COMMENT 'Variação do valor recebido por empresas contra o mesmo mês do ano anterior (casado por add_months). Nulo nos 12 primeiros meses ou se o mês de comparação faltar';
 
 # COMMAND ----------
 
@@ -264,3 +268,21 @@
 # MAGIC SELECT 'adocao_pj_por_uf' AS gold, count(*) AS linhas, count(DISTINCT uf, mes) AS chaves FROM pix.gold.adocao_pj_por_uf
 # MAGIC UNION ALL
 # MAGIC SELECT 'polos_economicos', count(*), count(DISTINCT municipio_ibge) FROM pix.gold.polos_economicos;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- crescimento_12m_pct: a conta por add_months (a da tabela) contra a antiga, por lag(…, 12).
+# MAGIC -- Sem mês faltando, as duas são idênticas: diferentes = 0. Se der mais, alguma UF tem buraco na série,
+# MAGIC -- e é a conta por lag que está errada nessas linhas
+# MAGIC WITH antiga AS (
+# MAGIC   SELECT mes, uf,
+# MAGIC          round(100 * (try_divide(vl_recebido_pj,
+# MAGIC                       lag(vl_recebido_pj, 12) OVER (PARTITION BY uf ORDER BY mes)) - 1), 1) AS crescimento_lag
+# MAGIC   FROM pix.gold.adocao_pj_por_uf
+# MAGIC )
+# MAGIC SELECT count(*)                                                       AS linhas,
+# MAGIC        count_if(NOT (g.crescimento_12m_pct <=> a.crescimento_lag))   AS diferentes,
+# MAGIC        count_if(NOT (g.crescimento_12m_pct <=> a.crescimento_lag)) = 0 AS identicas
+# MAGIC FROM pix.gold.adocao_pj_por_uf g
+# MAGIC JOIN antiga a USING (mes, uf);
