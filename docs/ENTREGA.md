@@ -1,6 +1,7 @@
 # Entrega · Projeto final · lakehouse-pix
 
-> Rascunho da issue de entrega (template `projeto-final.yml`). Os campos `<preencher>` dependem de execução no workspace.
+> Rascunho da issue de entrega (template `projeto-final.yml`). Números de 06/12/2026, consultados nas tabelas depois dos
+> dois runs do Job.
 
 ## Repositório
 
@@ -21,49 +22,49 @@ e `pix.gold.polos_economicos` (municípios que atraem dinheiro de fora, com o ra
 
 | Conferência | Resultado |
 |---|---|
-| landing × API: sem paginação, mês certo, sem município repetido, mês não vazio (antes de gravar cada arquivo) | `<preencher>` meses gravados, 0 falhas |
-| Bronze × landing: arquivos na landing = linhas na Bronze | `<preencher>` = `<preencher>` · `bate = true` |
-| Silver × Bronze: chaves distintas na Bronze = linhas na Silver | `<preencher>` = `<preencher>` · `bate = true` |
-| Gold × Silver: soma de `adocao_pj_por_uf` = Silver filtrada | `bate = <preencher>` |
-| Gold × Silver: soma de `polos_economicos` = Silver filtrada (12 meses) | `bate = <preencher>` |
-| Grão da Gold: `linhas = chaves` nas duas | `<preencher>` |
+| landing × API: sem paginação, mês certo, sem município repetido, mês não vazio (antes de gravar cada arquivo) | 74 meses gravados, 0 falhas |
+| Bronze × landing: arquivos na landing = linhas na Bronze | 76 = 76 · `bate = true` |
+| Silver × Bronze: chaves distintas na Bronze = linhas na Silver | 412.163 = 412.163 · `bate = true` |
+| Gold × Silver: soma de `adocao_pj_por_uf` = Silver filtrada | R$ 65.403.543.612.210,89 nas duas · `bate = true` |
+| Gold × Silver: soma de `polos_economicos` = Silver filtrada (12 meses) | R$ 36.362.275.370.050,43 nas duas · `bate = true` |
+| Grão da Gold: `linhas = chaves` nas duas | 1.971 = 1.971 e 5.571 = 5.571 |
 
 ## Idempotência
 
-As duas provas vêm do run com `extrair=nao` (`databricks bundle run pipeline_pix -t dev --profile <perfil> --params extrair=nao`):
+As duas provas vêm do run com `extrair=nao` (`databricks bundle run pipeline_pix -t dev --profile pix --params extrair=nao`):
 
 | Onde | Esperado | Obtido |
 |---|---|---|
-| Bronze: "nesta execução" | 0 linhas | `<preencher>` |
-| Silver: 2º `MERGE`, `num_affected_rows` (célula automática, `prova_idempotencia=sim`) | 0 | `<preencher>` |
-| Silver × Bronze: `bate` | `true` | `<preencher>` |
-| Gold × Silver: `bate` nas duas Gold | `true` | `<preencher>` |
-| Grão da Gold: `linhas = chaves` nas duas | `true` | `<preencher>` |
+| Bronze: "nesta execução" | 0 linhas | 0 (nenhuma versão nova da tabela no `DESCRIBE HISTORY`) |
+| Silver: 2º `MERGE`, `num_affected_rows` (célula automática, `prova_idempotencia=sim`) | 0 | 0 (inseridas 0, atualizadas 0; a célula falharia se não fosse 0) |
+| Silver × Bronze: `bate` | `true` | `true` |
+| Gold × Silver: `bate` nas duas Gold | `true` | `true` |
+| Grão da Gold: `linhas = chaves` nas duas | `true` | `true` |
 
 ## Regras de data quality
 
-Resultado de `pix.silver.qualidade_execucoes` na última execução (`linhas_avaliadas = <preencher>`):
+Resultado de `pix.silver.qualidade_execucoes` na última execução (412.163 linhas avaliadas):
 
 | Regra | Ação | Linhas violadas |
 |---|---|---|
-| `chave_nula` | para o pipeline | `<preencher>` |
-| `mes_no_futuro` | para o pipeline | `<preencher>` |
-| `capitais_faltando` (só meses fechados; conta meses) | para o pipeline | `<preencher>` |
-| `municipio_nao_informado` | marca a linha | `<preencher>` |
-| `valor_negativo` | marca a linha | `<preencher>` |
-| `pessoas_maior_que_transacoes` | marca a linha | `<preencher>` |
-| `codigo_fora_da_uf` | marca a linha | `<preencher>` |
-| `sem_movimento` | marca a linha | `<preencher>` |
+| `chave_nula` | para o pipeline | 0 |
+| `mes_no_futuro` | para o pipeline | 0 |
+| `capitais_faltando` (só meses fechados; conta meses) | para o pipeline | 0 |
+| `municipio_nao_informado` | marca a linha | 74 (a linha `N/D` de cada mês) |
+| `valor_negativo` | marca a linha | 0 |
+| `pessoas_maior_que_transacoes` | marca a linha | 0 |
+| `codigo_fora_da_uf` | marca a linha | 0 |
+| `sem_movimento` | marca a linha | 0 |
 
 Decisão de escopo, com contagem (seção 6 da Silver):
 
 | Decisão | Linhas |
 |---|---|
-| mês corrente (parcial) mantido na Silver | `<preencher>` |
-| linha N/D (`municipio_ibge = 0`) mantida e marcada | `<preencher>` |
-| linhas marcadas por alguma regra de DQ | `<preencher>` |
-| linhas limpas | `<preencher>` |
-| total | `<preencher>` |
+| mês corrente (parcial) mantido na Silver | 5.572 |
+| linha N/D (`municipio_ibge = 0`) mantida e marcada | 74 |
+| linhas marcadas por alguma regra de DQ | 74 |
+| linhas limpas | 412.089 |
+| total | 412.163 |
 
 ## Job
 
@@ -75,8 +76,16 @@ Print do run com todas as tasks verdes:
 
 ![Run do Job pipeline_pix](job_run.png)
 
-Link do run: `<preencher>`
-
 ## Onde travou
 
-`<preencher, ou "não travou">`
+Na versão. Conferindo os números depois do primeiro run do Job, a coluna `extraido_em` estava **nula em todas as linhas**
+da Bronze e da Silver. O caminho do arquivo é `ano_mes=AAAAMM/extraido_em=AAAAMMDD.json`: `ano_mes=` é pasta, mas
+`extraido_em=` é parte do **nome do arquivo**, e o `cloudFiles.partitionColumns` só transforma pasta em coluna.
+
+Consequência: o `MERGE` compara `s.extraido_em > t.extraido_em`, e com nulo isso nunca é verdade. Nenhuma revisão
+entrava. Dezembro ficou na extração de 03/12 (R$ 112,6 bi pagos por pessoas físicas) enquanto a de 06/12 já trazia
+R$ 274,1 bi. A Gold não foi afetada, porque usa só meses fechados e novembro veio igual nas duas extrações. E o
+"2º `MERGE` = 0" estava certo, mas por um motivo errado: nem o 1º atualizava.
+
+Correção: `extraido_em` agora sai de `_metadata.file_path` com `regexp_extract`, e a Bronze **para** se alguma linha
+chegar sem ele. Para corrigir o que já estava gravado, Bronze e Silver foram recriadas do zero a partir da landing `<confirmar depois de recriar>`.
