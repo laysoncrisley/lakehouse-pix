@@ -12,7 +12,7 @@
 # MAGIC |---|---|
 # MAGIC | **Fonte** | API Olinda do Banco Central, `Pix_DadosAbertos` › `TransacoesPixPorMunicipio` (sem chave) |
 # MAGIC | **Fatia** | o mês (`AnoMes`, formato `AAAAMM`) |
-# MAGIC | **Parâmetros** | `inicio` e `fim` (meses `AAAAMM`; `fim` vazio = mês corrente) · `extrair` (`sim` ou `nao`) |
+# MAGIC | **Parâmetros** | `inicio` e `fim` (meses `AAAAMM`; `inicio` vazio = mês anterior, `fim` vazio = mês corrente) · `extrair` (`sim` ou `nao`) |
 # MAGIC | **Sai** | `/Volumes/pix/bronze/landing/pix/municipio/ano_mes=AAAAMM/extraido_em=AAAAMMDD.json` e `pix.bronze.municipio_raw` |
 # MAGIC | **Memória** | `/Volumes/pix/bronze/checkpoints/pix/municipio`: o checkpoint deriva do mesmo tópico da landing |
 # MAGIC | **Regra** | só grava o que foi conferido. Um mês que não passa nas conferências não vira arquivo |
@@ -39,7 +39,17 @@
 # MAGIC %md
 # MAGIC ## 1 · Parâmetros
 # MAGIC Os defaults servem para quem roda na mão pela primeira vez: o histórico inteiro, desde o lançamento do Pix
-# MAGIC (nov/2020), até o mês corrente. No Job, o `databricks.yml` vai mandar só os meses que ainda mudam.
+# MAGIC (nov/2020), até o mês corrente.
+# MAGIC
+# MAGIC No Job, o `inicio` chega **vazio**, e vazio quer dizer **o mês anterior ao corrente** (no fuso de Brasília). Assim o
+# MAGIC Job baixa só os meses que ainda mudam: o anterior, que pode receber revisão nos primeiros dias, e o corrente,
+# MAGIC que é parcial. Em 06/12/2026, por exemplo, `inicio = 202611` e `fim = 202612`: 2 meses, e não mais de 70, o que
+# MAGIC gastaria a cota diária do Free Edition.
+# MAGIC
+# MAGIC | Parâmetro | Vazio quer dizer |
+# MAGIC |---|---|
+# MAGIC | `inicio` | o mês anterior ao corrente |
+# MAGIC | `fim` | o mês corrente |
 
 # COMMAND ----------
 
@@ -65,7 +75,10 @@ AGORA       = datetime.now(ZoneInfo("America/Sao_Paulo"))   # o calendário do P
 MES_CORRENTE = AGORA.strftime("%Y%m")
 EXTRAIDO_EM = AGORA.strftime("%Y%m%d")
 
-INICIO  = dbutils.widgets.get("inicio").strip()
+MES_ANTERIOR = (f"{AGORA.year - 1}12" if AGORA.month == 1
+                else f"{AGORA.year}{AGORA.month - 1:02d}")   # ainda pode receber revisão nos primeiros dias
+
+INICIO  = dbutils.widgets.get("inicio").strip() or MES_ANTERIOR
 FIM     = dbutils.widgets.get("fim").strip() or MES_CORRENTE
 EXTRAIR = dbutils.widgets.get("extrair") == "sim"
 
