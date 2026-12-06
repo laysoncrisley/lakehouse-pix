@@ -239,7 +239,8 @@ display(spark.createDataFrame(arquivos, "arquivo string, bytes long"))
 # MAGIC |---|---|
 # MAGIC | `multiLine` | cada arquivo é **um** objeto JSON: `{"@odata.context": ..., "value": [...]}` |
 # MAGIC | `cloudFiles.inferColumnTypes` | `value` vira array de struct, com números como número, e não texto |
-# MAGIC | `cloudFiles.partitionColumns` | as pastas `ano_mes=` e `extraido_em=` viram colunas |
+# MAGIC | `cloudFiles.partitionColumns` | a pasta `ano_mes=` vira coluna |
+# MAGIC | `_metadata.file_path` | `extraido_em=AAAAMMDD` está no **nome do arquivo**, e não numa pasta: sai do caminho com `regexp_extract` |
 # MAGIC | `cloudFiles.schemaLocation` | onde o schema inferido fica guardado, dentro do checkpoint |
 # MAGIC | `trigger(availableNow=True)` | processa o que existe e para: compatível com o Free Edition |
 # MAGIC
@@ -261,11 +262,13 @@ def carregar_bronze(landing, tabela, ckpt):
             .option("multiLine", "true")
             .option("cloudFiles.inferColumnTypes", "true")
             .option("cloudFiles.schemaLocation", f"{ckpt}/_schema")
-            .option("cloudFiles.partitionColumns", "ano_mes,extraido_em")
+            .option("cloudFiles.partitionColumns", "ano_mes")
             .load(landing + "/")
             .select(
                 F.col("ano_mes").cast("string").alias("ano_mes"),
-                F.to_date(F.col("extraido_em").cast("string"), "yyyyMMdd").alias("extraido_em"),
+                # extraido_em está no NOME do arquivo, e não numa pasta: partitionColumns não o enxerga
+                F.to_date(F.regexp_extract(F.col("_metadata.file_path"), r"extraido_em=(\d{8})", 1),
+                          "yyyyMMdd").alias("extraido_em"),
                 F.col("`@odata.context`").alias("odata_context"),
                 F.col("value"),
                 F.current_timestamp().alias("_ingested_at"),
@@ -301,6 +304,11 @@ carregar_bronze(LANDING, TABELA, CKPT)
 na_bronze = spark.table(TABELA).count()
 print(f"arquivos na landing: {len(arquivos)}   linhas na Bronze: {na_bronze}   "
       f"bate: {len(arquivos) == na_bronze}")
+
+# extraido_em é a versão da Silver: sem ele, o MERGE nunca atualiza nada (s.extraido_em > NULL não é verdade)
+sem_versao = spark.table(TABELA).where("extraido_em IS NULL").count()
+if sem_versao:
+    raise Exception(f"{sem_versao} linha(s) da Bronze sem extraido_em: a Silver não conseguiria escolher a versão")
 
 display(spark.sql(f"""
     SELECT ano_mes,
