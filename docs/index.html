@@ -60,8 +60,9 @@
   .tile .value { font-size: 30px; font-weight: 600; margin-top: 4px; }
   .tile .note { color: var(--text-secondary); font-size: 13px; }
 
-  .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
-  .flow .card { padding: 16px; position: relative; overflow-wrap: anywhere; }
+  .flow { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 800px) { .flow { grid-template-columns: repeat(5, 1fr); } }
+  .flow .card { padding: 16px; position: relative; overflow-wrap: break-word; }
   .flow .card p { margin: 6px 0 0; color: var(--text-secondary); font-size: 14px; }
   .flow .tag { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .06em; }
 
@@ -128,12 +129,12 @@
     anterior, e a conferência derruba o Job se não bater.</p>
   <div class="flow">
     <div class="card"><div class="tag">Fonte</div><h3>API Olinda / BCB</h3>
-      <p><code>TransacoesPixPorMunicipio</code>, um mês por chamada, sem chave.</p></div>
+      <p><code>TransacoesPix<wbr>PorMunicipio</code>, um mês por chamada, sem chave.</p></div>
     <div class="card"><div class="tag">Landing</div><h3>Volume</h3>
       <p>A resposta da API byte a byte, só depois de conferida. Um arquivo por mês e data de extração.</p></div>
-    <div class="card"><div class="tag">Bronze</div><h3>municipio_raw</h3>
+    <div class="card"><div class="tag">Bronze</div><h3>municipio_<wbr>raw</h3>
       <p>Auto Loader: lê só arquivo novo. Uma linha por arquivo.</p></div>
-    <div class="card"><div class="tag">Silver</div><h3>transacoes_municipio</h3>
+    <div class="card"><div class="tag">Silver</div><h3>transacoes_<wbr>municipio</h3>
       <p>Um município por mês, tipado, com data quality e <code>MERGE</code> na extração mais nova.</p></div>
     <div class="card"><div class="tag">Gold</div><h3>adoção PJ e polos</h3>
       <p>Só meses fechados e linhas limpas. As respostas da pergunta.</p></div>
