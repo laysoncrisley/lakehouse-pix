@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lakehouse-pix · onde o Pix mostra economia forte fora das capitais</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Pipeline medalhão no Databricks com as transações Pix por município, da API do Banco Central.">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface-1: #ffffff;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #257de0;
+    --series-1-soft: #cce3fd;
+    --good: #006c10;
+    --critical: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface-1: #191919;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --border: rgba(255,255,255,0.10);
+      --series-1: #338ced;
+      --series-1-soft: #0e3d7e;
+      --good: #53c556;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text-primary);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 48px 20px 80px; }
+  header p.kicker { color: var(--text-secondary); margin: 0 0 8px; font-size: 14px; letter-spacing: .02em; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 16px; }
+  h2 { font-size: 22px; margin: 56px 0 8px; }
+  h3 { font-size: 16px; margin: 0 0 4px; }
+  p.lead { font-size: 18px; color: var(--text-secondary); margin: 0; max-width: 720px; }
+  .sub { color: var(--text-secondary); margin: 0 0 20px; max-width: 720px; }
+  a { color: var(--series-1); }
+  code { font: 0.9em ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--border); padding: 1px 5px; border-radius: 4px; }
+  .links { margin-top: 20px; display: flex; gap: 16px; flex-wrap: wrap; font-size: 15px; }
+
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 32px; }
+  .tile .label { color: var(--text-secondary); font-size: 14px; }
+  .tile .value { font-size: 30px; font-weight: 600; margin-top: 4px; }
+  .tile .note { color: var(--text-secondary); font-size: 13px; }
+
+  .flow { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 800px) { .flow { grid-template-columns: repeat(5, 1fr); } }
+  .flow .card { padding: 16px; position: relative; overflow-wrap: break-word; }
+  .flow .card p { margin: 6px 0 0; color: var(--text-secondary); font-size: 14px; }
+  .flow .tag { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .06em; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  th { color: var(--text-secondary); font-weight: 500; font-size: 13px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: var(--good); font-weight: 600; white-space: nowrap; }
+  .ok::before { content: "✓ "; }
+  .table-wrap { overflow-x: auto; }
+
+  /* gráficos de barras horizontais */
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart .tick { fill: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .chart .cat { fill: var(--text-primary); font-size: 13px; }
+  .chart .val { fill: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .chart .gridline { stroke: var(--grid); stroke-width: 1; }
+  .chart .baseline { stroke: var(--axis); stroke-width: 1; }
+  .chart .bar { fill: var(--series-1); }
+  .chart .hit { fill: transparent; cursor: default; }
+  .chart .row:hover .bar, .chart .row:focus .bar { opacity: .8; }
+  .chart .row:hover .cat { font-weight: 600; }
+  .tooltip {
+    position: absolute; pointer-events: none; opacity: 0; transition: opacity .1s;
+    background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+    box-shadow: 0 4px 16px rgba(0,0,0,.12); border-radius: 8px; padding: 8px 10px; font-size: 13px; min-width: 180px;
+  }
+  .tooltip b { display: block; margin-bottom: 4px; }
+  .tooltip span { color: var(--text-secondary); }
+  details { margin-top: 12px; font-size: 14px; }
+  summary { cursor: pointer; color: var(--text-secondary); }
+
+  figure { margin: 0; }
+  figure img { width: 100%; border-radius: 8px; border: 1px solid var(--border); display: block; }
+  figcaption { color: var(--text-secondary); font-size: 14px; margin-top: 8px; }
+  .prints { display: grid; gap: 20px; }
+
+  ul.limits { padding-left: 20px; }
+  ul.limits li { margin-bottom: 6px; }
+  footer { margin-top: 64px; color: var(--text-secondary); font-size: 14px; border-top: 1px solid var(--grid); padding-top: 20px; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <p class="kicker">Projeto final · Lakehouse Sísmico em 4 Aulas · Databricks Free Edition</p>
+  <h1>Onde, fora das capitais, o Pix mostra economia local forte e empresas já digitalizadas?</h1>
+  <p class="lead">Um pipeline medalhão (Bronze → Silver → Gold) com as transações Pix por município, da API de dados
+    abertos do Banco Central. A pergunta é de um banco que quer expandir crédito e conta PJ para o interior.</p>
+  <div class="links">
+    <a href="https://github.com/laysoncrisley/lakehouse-pix">Repositório no GitHub</a>
+    <a href="https://github.com/laysoncrisley/lakehouse-pix#readme">README</a>
+    <a href="https://github.com/laysoncrisley/lakehouse-pix/blob/main/docs/ENTREGA.md">Entrega</a>
+  </div>
+</header>
+
+<section class="tiles" id="tiles"></section>
+
+<section>
+  <h2>As camadas</h2>
+  <p class="sub">Um Job no bundle (<code>pipeline_pix</code>) roda as três tasks em sequência. Cada camada confere a
+    anterior, e a conferência derruba o Job se não bater.</p>
+  <div class="flow">
+    <div class="card"><div class="tag">Fonte</div><h3>API Olinda / BCB</h3>
+      <p><code>TransacoesPix<wbr>PorMunicipio</code>, um mês por chamada, sem chave.</p></div>
+    <div class="card"><div class="tag">Landing</div><h3>Volume</h3>
+      <p>A resposta da API byte a byte, só depois de conferida. Um arquivo por mês e data de extração.</p></div>
+    <div class="card"><div class="tag">Bronze</div><h3>municipio_<wbr>raw</h3>
+      <p>Auto Loader: lê só arquivo novo. Uma linha por arquivo.</p></div>
+    <div class="card"><div class="tag">Silver</div><h3>transacoes_<wbr>municipio</h3>
+      <p>Um município por mês, tipado, com data quality e <code>MERGE</code> na extração mais nova.</p></div>
+    <div class="card"><div class="tag">Gold</div><h3>adoção PJ e polos</h3>
+      <p>Só meses fechados e linhas limpas. As respostas da pergunta.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Em que estados as empresas já recebem pelo Pix</h2>
+  <p class="sub" id="uf-sub">Das entradas de Pix em cada UF, quanto foi para empresas, no último mês fechado
+    (<code>pix.gold.adocao_pj_por_uf</code>).</p>
+  <div class="card chart" id="chart-uf"></div>
+</section>
+
+<section>
+  <h2>Os maiores polos do interior</h2>
+  <p class="sub" id="polos-sub">Índice de atração (recebido ÷ pago) nos últimos 12 meses fechados: acima de 1, a cidade
+    recebe mais Pix do que paga. Só cidades fora das capitais, com pelo menos 50 mil pessoas pagando por mês e sem
+    concentração em poucas empresas (<code>pix.gold.polos_economicos</code>).</p>
+  <div class="card chart" id="chart-polos"></div>
+</section>
+
+<section>
+  <h2>Conferências</h2>
+  <p class="sub">Cada camada é conferida contra a anterior. Números da execução de <span data-k="data_execucao"></span>.</p>
+  <div class="card table-wrap"><table id="conferencias">
+    <thead><tr><th>Conferência</th><th class="num">Resultado</th><th></th></tr></thead><tbody></tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Idempotência</h2>
+  <p class="sub">Rodar de novo não muda nada: no run com <code>extrair=nao</code>, a Bronze não ganha linha e o
+    <code>MERGE</code> da Silver não insere nem atualiza. Uma célula roda o 2º <code>MERGE</code> e falha se ele mexer
+    em qualquer linha.</p>
+  <div class="prints">
+    <figure>
+      <img src="silver_idempotencia.png" alt="DESCRIBE HISTORY da Silver com o MERGE do run extrair=nao: 0 linhas inseridas e 0 atualizadas" loading="lazy">
+      <figcaption><code>DESCRIBE HISTORY</code> da Silver: o <code>MERGE</code> do run com <code>extrair=nao</code> (versão 3), com 0 inseridas e 0 atualizadas.</figcaption>
+    </figure>
+    <figure>
+      <img src="job_run.png" alt="Run do Job pipeline_pix com as tasks bronze, silver e gold concluídas" loading="lazy">
+      <figcaption>O run de 08/12/2026 com <code>extrair=nao</code>: as três tasks do Job <code>pipeline_pix</code> concluídas.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <h2>Data quality</h2>
+  <p class="sub">Regras que <b>param</b> o pipeline antes do <code>MERGE</code> e regras que <b>marcam</b> a linha.
+    Cada execução grava o resultado em <code>pix.silver.qualidade_execucoes</code>.</p>
+  <div class="card table-wrap"><table id="dq">
+    <thead><tr><th>Regra</th><th>Ação</th><th class="num">Linhas violadas</th></tr></thead><tbody></tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Limitações conhecidas</h2>
+  <ul class="limits">
+    <li><b>Uma versão por dia.</b> Duas extrações no mesmo dia sobrescrevem o arquivo, e o Auto Loader não relê um
+      arquivo que já viu.</li>
+    <li><b>O mês corrente é parcial.</b> Ele fica na Silver, mas a Gold o ignora.</li>
+    <li><b>Empresas recebedoras é um indicador de alcance, e não um censo.</b> Uma empresa com operação em dois
+      municípios conta duas vezes.</li>
+    <li><b>Porte da cidade.</b> A API não traz população: o porte usa a média de pessoas físicas pagadoras por mês.</li>
+    <li><b>Cortes do ranking.</b> 50 mil pessoas e 3× a mediana foram escolhidos olhando o dado, sem validação externa.</li>
+  </ul>
+</section>
+
+<footer>
+  Fonte: Banco Central do Brasil, API Olinda, <code>Pix_DadosAbertos</code>. Valores em reais, transações liquidadas.
+  Código e documentação em <a href="https://github.com/laysoncrisley/lakehouse-pix">github.com/laysoncrisley/lakehouse-pix</a>.
+</footer>
+
+</main>
+
+<script type="application/json" id="dados">
+{"data_execucao": "08/12/2026", "silver_meses": 74, "silver_linhas": 412163, "primeiro_mes": "2020-11-01", "ultimo_mes": "2026-12-01", "soma_adocao": 65403544113567.5, "ranqueados": 398, "municipios_polos": 5571, "mes_uf": "2026-11-01", "uf": [{"uf": "AC", "regiao": "Norte", "pct_recebido_pj": 41.44, "vl_recebido_pj": 3144308002.76, "crescimento_12m_pct": 76.5}, {"uf": "AL", "regiao": "Nordeste", "pct_recebido_pj": 42.03, "vl_recebido_pj": 10006300052.59, "crescimento_12m_pct": 34.9}, {"uf": "AM", "regiao": "Norte", "pct_recebido_pj": 59.34, "vl_recebido_pj": 27706627684.5, "crescimento_12m_pct": 78.0}, {"uf": "AP", "regiao": "Norte", "pct_recebido_pj": 35.99, "vl_recebido_pj": 2368014713.66, "crescimento_12m_pct": 22.5}, {"uf": "BA", "regiao": "Nordeste", "pct_recebido_pj": 41.67, "vl_recebido_pj": 47942169613.15, "crescimento_12m_pct": 22.1}, {"uf": "CE", "regiao": "Nordeste", "pct_recebido_pj": 47.52, "vl_recebido_pj": 35779380063.86, "crescimento_12m_pct": 23.4}, {"uf": "DF", "regiao": "Centro-oeste", "pct_recebido_pj": 75.97, "vl_recebido_pj": 72932961455.43, "crescimento_12m_pct": 38.2}, {"uf": "ES", "regiao": "Sudeste", "pct_recebido_pj": 60.4, "vl_recebido_pj": 33937113183.37, "crescimento_12m_pct": 18.4}, {"uf": "GO", "regiao": "Centro-oeste", "pct_recebido_pj": 49.65, "vl_recebido_pj": 49350726935.47, "crescimento_12m_pct": 17.2}, {"uf": "MA", "regiao": "Nordeste", "pct_recebido_pj": 36.01, "vl_recebido_pj": 16390608122.03, "crescimento_12m_pct": -5.2}, {"uf": "MG", "regiao": "Sudeste", "pct_recebido_pj": 55.21, "vl_recebido_pj": 137724895074.82, "crescimento_12m_pct": 28.1}, {"uf": "MS", "regiao": "Centro-oeste", "pct_recebido_pj": 48.92, "vl_recebido_pj": 17222848046.54, "crescimento_12m_pct": 7.7}, {"uf": "MT", "regiao": "Centro-oeste", "pct_recebido_pj": 56.27, "vl_recebido_pj": 38718852014.68, "crescimento_12m_pct": 32.0}, {"uf": "PA", "regiao": "Norte", "pct_recebido_pj": 37.59, "vl_recebido_pj": 24151892303.26, "crescimento_12m_pct": 22.8}, {"uf": "PB", "regiao": "Nordeste", "pct_recebido_pj": 34.85, "vl_recebido_pj": 9466935111.21, "crescimento_12m_pct": -3.6}, {"uf": "PE", "regiao": "Nordeste", "pct_recebido_pj": 44.61, "vl_recebido_pj": 34066472220.27, "crescimento_12m_pct": 28.4}, {"uf": "PI", "regiao": "Nordeste", "pct_recebido_pj": 37.91, "vl_recebido_pj": 7744205597.53, "crescimento_12m_pct": -30.7}, {"uf": "PR", "regiao": "Sul", "pct_recebido_pj": 67.77, "vl_recebido_pj": 139613498174.12, "crescimento_12m_pct": 22.3}, {"uf": "RJ", "regiao": "Sudeste", "pct_recebido_pj": 68.08, "vl_recebido_pj": 193818513456.9, "crescimento_12m_pct": 44.7}, {"uf": "RN", "regiao": "Nordeste", "pct_recebido_pj": 43.29, "vl_recebido_pj": 11135797185.3, "crescimento_12m_pct": 19.9}, {"uf": "RO", "regiao": "Norte", "pct_recebido_pj": 38.47, "vl_recebido_pj": 7036010140.41, "crescimento_12m_pct": 26.2}, {"uf": "RR", "regiao": "Norte", "pct_recebido_pj": 31.15, "vl_recebido_pj": 2243927175.24, "crescimento_12m_pct": 25.4}, {"uf": "RS", "regiao": "Sul", "pct_recebido_pj": 63.93, "vl_recebido_pj": 92771206574.81, "crescimento_12m_pct": 32.1}, {"uf": "SC", "regiao": "Sul", "pct_recebido_pj": 69.07, "vl_recebido_pj": 97442957322.56, "crescimento_12m_pct": 28.8}, {"uf": "SE", "regiao": "Nordeste", "pct_recebido_pj": 38.24, "vl_recebido_pj": 6752951696.27, "crescimento_12m_pct": 27.4}, {"uf": "SP", "regiao": "Sudeste", "pct_recebido_pj": 76.72, "vl_recebido_pj": 978073045840.01, "crescimento_12m_pct": 43.4}, {"uf": "TO", "regiao": "Norte", "pct_recebido_pj": 46.48, "vl_recebido_pj": 8323070180.25, "crescimento_12m_pct": 29.2}], "polos_inicio": "2025-12-01", "polos_fim": "2026-11-01", "polos": [{"posicao_interior": 1, "municipio": "Franca", "uf": "SP", "indice_atracao": 1.317, "pessoas_pagadoras_mes": 260420.0, "vl_recebido": 89745144884.48, "saldo": 21576519965.5, "pct_recebido_pj": 68.2}, {"posicao_interior": 2, "municipio": "Sorocaba", "uf": "SP", "indice_atracao": 1.262, "pessoas_pagadoras_mes": 553989.0, "vl_recebido": 149470051366.17, "saldo": 31008481879.74, "pct_recebido_pj": 64.2}, {"posicao_interior": 3, "municipio": "Unaí", "uf": "MG", "indice_atracao": 1.181, "pessoas_pagadoras_mes": 57154.0, "vl_recebido": 14198553527.83, "saldo": 2171221967.92, "pct_recebido_pj": 44.7}, {"posicao_interior": 4, "municipio": "Ipojuca", "uf": "PE", "indice_atracao": 1.148, "pessoas_pagadoras_mes": 65831.0, "vl_recebido": 16051881985.98, "saldo": 2065787134.95, "pct_recebido_pj": 69.0}, {"posicao_interior": 5, "municipio": "São Leopoldo", "uf": "RS", "indice_atracao": 1.131, "pessoas_pagadoras_mes": 162644.0, "vl_recebido": 34583604007.78, "saldo": 4002774549.09, "pct_recebido_pj": 62.9}, {"posicao_interior": 6, "municipio": "Nossa Senhora do Socorro", "uf": "SE", "indice_atracao": 1.117, "pessoas_pagadoras_mes": 122522.0, "vl_recebido": 18620013734.41, "saldo": 1954463233.77, "pct_recebido_pj": 54.0}, {"posicao_interior": 7, "municipio": "Santa Cruz do Capibaribe", "uf": "PE", "indice_atracao": 1.113, "pessoas_pagadoras_mes": 65118.0, "vl_recebido": 13084681867.97, "saldo": 1328528560.62, "pct_recebido_pj": 36.0}, {"posicao_interior": 8, "municipio": "Barreiras", "uf": "BA", "indice_atracao": 1.099, "pessoas_pagadoras_mes": 117729.0, "vl_recebido": 24123280675.24, "saldo": 2176793220.31, "pct_recebido_pj": 43.0}, {"posicao_interior": 9, "municipio": "Nova Serrana", "uf": "MG", "indice_atracao": 1.096, "pessoas_pagadoras_mes": 67404.0, "vl_recebido": 15890557176.57, "saldo": 1385583452.32, "pct_recebido_pj": 33.7}, {"posicao_interior": 10, "municipio": "Rio Largo", "uf": "AL", "indice_atracao": 1.094, "pessoas_pagadoras_mes": 54434.0, "vl_recebido": 5784694474.4, "saldo": 497760056.94, "pct_recebido_pj": 41.5}, {"posicao_interior": 11, "municipio": "Mogi das Cruzes", "uf": "SP", "indice_atracao": 1.086, "pessoas_pagadoras_mes": 338826.0, "vl_recebido": 62057958881.27, "saldo": 4921603780.27, "pct_recebido_pj": 51.0}, {"posicao_interior": 12, "municipio": "Manhuaçu", "uf": "MG", "indice_atracao": 1.081, "pessoas_pagadoras_mes": 58624.0, "vl_recebido": 17627011082.62, "saldo": 1317319792.98, "pct_recebido_pj": 68.2}, {"posicao_interior": 13, "municipio": "Ribeirão das Neves", "uf": "MG", "indice_atracao": 1.08, "pessoas_pagadoras_mes": 229536.0, "vl_recebido": 45227590436.91, "saldo": 3366513222.34, "pct_recebido_pj": 62.0}, {"posicao_interior": 14, "municipio": "Caçapava", "uf": "SP", "indice_atracao": 1.08, "pessoas_pagadoras_mes": 70535.0, "vl_recebido": 11680645309.63, "saldo": 868831434.71, "pct_recebido_pj": 54.6}, {"posicao_interior": 15, "municipio": "Itupeva", "uf": "SP", "indice_atracao": 1.078, "pessoas_pagadoras_mes": 53549.0, "vl_recebido": 13800044878.34, "saldo": 1000918125.02, "pct_recebido_pj": 60.5}], "conferencias": [{"nome": "landing × API: sem paginação, mês certo, sem município repetido, mês não vazio", "resultado": "74 meses gravados, 0 falhas", "ok": true}, {"nome": "Bronze × landing: arquivos = linhas", "resultado": "150 = 150", "ok": true}, {"nome": "Silver × Bronze: chaves distintas = linhas", "resultado": "412.163 = 412.163", "ok": true}, {"nome": "Silver sem <code>extraido_em</code>", "resultado": "0 linhas", "ok": true}, {"nome": "Gold × Silver: soma de <code>adocao_pj_por_uf</code>", "resultado": "R$ 65.403.544.113.567,50", "ok": true}, {"nome": "Gold × Silver: soma de <code>polos_economicos</code> (12 meses)", "resultado": "R$ 36.362.279.287.028,47", "ok": true}, {"nome": "Grão da Gold: linhas = chaves", "resultado": "1.971 e 5.571", "ok": true}, {"nome": "2º <code>MERGE</code> da Silver", "resultado": "0 linhas afetadas", "ok": true}], "dq": [{"regra": "chave_nula", "decisao": "para o pipeline", "violacoes": 0}, {"regra": "mes_no_futuro", "decisao": "para o pipeline", "violacoes": 0}, {"regra": "capitais_faltando", "decisao": "para o pipeline", "violacoes": 0}, {"regra": "municipio_nao_informado", "decisao": "marca a linha", "violacoes": 74}, {"regra": "valor_negativo", "decisao": "marca a linha", "violacoes": 0}, {"regra": "pessoas_maior_que_transacoes", "decisao": "marca a linha", "violacoes": 0}, {"regra": "codigo_fora_da_uf", "decisao": "marca a linha", "violacoes": 0}, {"regra": "sem_movimento", "decisao": "marca a linha", "violacoes": 0}]}
+</script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById("dados").textContent);
+  const nf = (n, d = 0) => Number(n).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const brl = (n) => "R$ " + nf(n, 2);
+  const tri = (n) => "R$ " + nf(n / 1e12, 2) + " tri";
+  const bi = (n) => "R$ " + nf(n / 1e9, 1) + " bi";
+  const mesTxt = (iso) => {
+    const [a, m] = iso.split("-");
+    return ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"][+m - 1] + "/" + a;
+  };
+
+  document.querySelectorAll("[data-k]").forEach(el => { el.textContent = D[el.dataset.k]; });
+
+  // stat tiles
+  const tiles = [
+    { label: "Meses na Silver", value: nf(D.silver_meses), note: mesTxt(D.primeiro_mes) + " a " + mesTxt(D.ultimo_mes) },
+    { label: "Linhas na Silver", value: nf(D.silver_linhas), note: "um município num mês" },
+    { label: "Pix recebido por empresas", value: tri(D.soma_adocao), note: "meses fechados, linhas limpas" },
+    { label: "Polos do interior ranqueados", value: nf(D.ranqueados), note: "de " + nf(D.municipios_polos) + " municípios" },
+  ];
+  document.getElementById("tiles").innerHTML = tiles.map(t =>
+    `<div class="card tile"><div class="label">${t.label}</div><div class="value">${t.value}</div><div class="note">${t.note}</div></div>`
+  ).join("");
+
+  // tabelas
+  const fill = (id, rows) => { document.querySelector(`#${id} tbody`).innerHTML = rows.join(""); };
+  fill("conferencias", D.conferencias.map(c =>
+    `<tr><td>${c.nome}</td><td class="num">${c.resultado}</td><td>${c.ok ? '<span class="ok">bate</span>' : ''}</td></tr>`));
+  fill("dq", D.dq.map(r =>
+    `<tr><td><code>${r.regra}</code></td><td>${r.decisao}</td><td class="num">${nf(r.violacoes)}</td></tr>`));
+
+  // gráfico de barras horizontais, uma série, com tooltip
+  function barras(el, linhas, opt) {
+    const W = 860, rowH = 26, top = 28, left = opt.left, right = 70;
+    const H = top + linhas.length * rowH + 8;
+    const max = opt.max || Math.max(...linhas.map(l => l.v));
+    const x = v => left + (v / max) * (W - left - right);
+    const ticks = opt.ticks;
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opt.aria}">`;
+    ticks.forEach(t => {
+      s += `<line class="gridline" x1="${x(t)}" x2="${x(t)}" y1="${top - 6}" y2="${H - 8}"/>`;
+      s += `<text class="tick" x="${x(t)}" y="${top - 12}" text-anchor="middle">${opt.fmtTick(t)}</text>`;
+    });
+    if (opt.ref != null) {
+      s += `<line x1="${x(opt.ref)}" x2="${x(opt.ref)}" y1="${top - 6}" y2="${H - 8}" stroke="var(--text-secondary)" stroke-dasharray="3 3"/>`;
+    }
+    linhas.forEach((l, i) => {
+      const y = top + i * rowH;
+      const w = Math.max(1, x(l.v) - left);
+      s += `<g class="row" tabindex="0" data-i="${i}">`;
+      s += `<rect class="hit" x="0" y="${y}" width="${W}" height="${rowH}"/>`;
+      s += `<text class="cat" x="${left - 10}" y="${y + rowH / 2 + 4}" text-anchor="end">${l.nome}</text>`;
+      // ponta de dados arredondada (4px) e ancorada na base
+      s += `<path class="bar" d="M${left},${y + 5} h${Math.max(0, w - 4)} a4,4 0 0 1 4,4 v${rowH - 18} a4,4 0 0 1 -4,4 h${-Math.max(0, w - 4)} z"/>`;
+      if (opt.label(i)) s += `<text class="val" x="${left + w + 6}" y="${y + rowH / 2 + 4}">${opt.fmt(l.v)}</text>`;
+      s += `</g>`;
+    });
+    s += `<line class="baseline" x1="${left}" x2="${left}" y1="${top - 6}" y2="${H - 8}"/></svg>`;
+    el.innerHTML = s + `<div class="tooltip"></div>` +
+      `<details><summary>Ver como tabela</summary><div class="table-wrap"><table><thead><tr>${opt.cols.map((c, j) => `<th${j ? ' class="num"' : ''}>${c}</th>`).join("")}</tr></thead><tbody>` +
+      linhas.map(l => `<tr>${opt.row(l).map((c, j) => `<td${j ? ' class="num"' : ''}>${c}</td>`).join("")}</tr>`).join("") +
+      `</tbody></table></div></details>`;
+    const tip = el.querySelector(".tooltip");
+    const svg = el.querySelector("svg");
+    const show = (g, ev) => {
+      const l = linhas[+g.dataset.i];
+      tip.innerHTML = `<b>${l.nome}</b>` + opt.tip(l).map(([k, v]) => `<div><span>${k}:</span> ${v}</div>`).join("");
+      const box = el.getBoundingClientRect();
+      const r = g.getBoundingClientRect();
+      let px = ev && ev.clientX ? ev.clientX - box.left + 14 : r.left - box.left + 160;
+      px = Math.min(px, box.width - tip.offsetWidth - 8);
+      tip.style.left = px + "px";
+      tip.style.top = (r.top - box.top + r.height + 4) + "px";
+      tip.style.opacity = 1;
+    };
+    svg.querySelectorAll(".row").forEach(g => {
+      g.addEventListener("mousemove", ev => show(g, ev));
+      g.addEventListener("focus", () => show(g));
+      g.addEventListener("mouseleave", () => tip.style.opacity = 0);
+      g.addEventListener("blur", () => tip.style.opacity = 0);
+    });
+  }
+
+  const ufs = D.uf.slice().sort((a, b) => b.pct_recebido_pj - a.pct_recebido_pj);
+  document.getElementById("uf-sub").insertAdjacentHTML("beforeend", ` Mês: ${mesTxt(D.mes_uf)}.`);
+  barras(document.getElementById("chart-uf"),
+    ufs.map(u => ({ nome: u.uf, v: u.pct_recebido_pj, d: u })),
+    { left: 44, max: Math.ceil(Math.max(...ufs.map(u => u.pct_recebido_pj)) / 10) * 10,
+      ticks: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].filter(t => t <= Math.ceil(Math.max(...ufs.map(u => u.pct_recebido_pj)) / 10) * 10),
+      fmtTick: t => t + "%", fmt: v => nf(v, 1) + "%",
+      label: i => i < 3 || i >= ufs.length - 2,
+      aria: "Percentual do Pix recebido que foi para empresas, por UF",
+      cols: ["UF", "% recebido por empresas", "Recebido por empresas", "Crescimento em 12 meses"],
+      row: l => [l.nome, nf(l.v, 1) + "%", bi(l.d.vl_recebido_pj), l.d.crescimento_12m_pct == null ? "—" : nf(l.d.crescimento_12m_pct, 1) + "%"],
+      tip: l => [["% recebido por empresas", nf(l.v, 1) + "%"], ["Recebido por empresas", bi(l.d.vl_recebido_pj)],
+                 ["Crescimento em 12 meses", l.d.crescimento_12m_pct == null ? "—" : nf(l.d.crescimento_12m_pct, 1) + "%"],
+                 ["Região", l.d.regiao]] });
+
+  document.getElementById("polos-sub").insertAdjacentHTML("beforeend",
+    ` Período: ${mesTxt(D.polos_inicio)} a ${mesTxt(D.polos_fim)}.`);
+  const polos = D.polos;
+  const maxIdx = Math.ceil(Math.max(...polos.map(p => p.indice_atracao)) * 2) / 2;
+  const ticksIdx = []; for (let t = 0; t <= maxIdx + 1e-9; t += 0.5) ticksIdx.push(+t.toFixed(1));
+  barras(document.getElementById("chart-polos"),
+    polos.map(p => ({ nome: `${p.posicao_interior}. ${p.municipio}/${p.uf}`, v: p.indice_atracao, d: p })),
+    { left: 230, max: maxIdx, ticks: ticksIdx, ref: 1,
+      fmtTick: t => nf(t, 1), fmt: v => nf(v, 2),
+      label: i => i < 3,
+      aria: "Índice de atração dos 15 maiores polos do interior",
+      cols: ["Município", "Índice de atração", "Pessoas pagando por mês", "Recebido em 12 meses", "% recebido por empresas"],
+      row: l => [l.nome, nf(l.v, 3), nf(l.d.pessoas_pagadoras_mes), bi(l.d.vl_recebido), nf(l.d.pct_recebido_pj, 1) + "%"],
+      tip: l => [["Índice de atração", nf(l.v, 3)], ["Pessoas pagando por mês", nf(l.d.pessoas_pagadoras_mes)],
+                 ["Recebido em 12 meses", bi(l.d.vl_recebido)], ["Saldo (recebido − pago)", bi(l.d.saldo)],
+                 ["% recebido por empresas", nf(l.d.pct_recebido_pj, 1) + "%"]] });
+})();
+</script>
+</body>
+</html>

@@ -6,6 +6,8 @@ empresas já digitalizadas**.
 
 Projeto final do curso **Lakehouse Sísmico em 4 Aulas**.
 
+Resumo visual, com os gráficos e as conferências: **https://laysoncrisley.github.io/lakehouse-pix/**
+
 ## Requisitos da entrega · onde conferir
 
 | # | Requisito | Onde conferir |
@@ -223,6 +225,7 @@ Por padrão o Job manda `inicio` e `fim` vazios, e o notebook entende isso como 
 │   ├── 03_silver.py               # → pix.silver.transacoes_municipio (+ qualidade_execucoes)
 │   └── 04_gold.py                 # → pix.gold.adocao_pj_por_uf e pix.gold.polos_economicos
 ├── docs/
+│   ├── index.html                 # página do GitHub Pages: gráficos, conferências e prints
 │   ├── ENTREGA.md                 # rascunho da issue de entrega
 │   ├── job_run.png                # print do run do Job, com as 3 tasks verdes
 │   └── silver_idempotencia.png    # print do DESCRIBE HISTORY da Silver: MERGE com 0 inseridas e 0 atualizadas
@@ -231,34 +234,34 @@ Por padrão o Job manda `inicio` e `fim` vazios, e o notebook entende isso como 
 
 ## 8 · Resultados
 
-Contagens de `<preencher>`, nas tabelas recriadas depois da correção do `extraido_em` (roteiro em
+Contagens de 08/12/2026, nas tabelas recriadas depois da correção do `extraido_em` (roteiro em
 [docs/ENTREGA.md](docs/ENTREGA.md)):
 
 | Camada | Tabela | Linhas |
 |---|---|---|
-| Landing | arquivos em `/Volumes/pix/bronze/landing/pix/municipio` | `<preencher>` arquivos, `<preencher>` meses (nov/2020 a `<preencher>`) |
-| Bronze | `pix.bronze.municipio_raw` | `<preencher>` linhas (uma por arquivo), `<preencher>` registros de município |
-| Silver | `pix.silver.transacoes_municipio` | `<preencher>` linhas, `<preencher>` meses |
-| Gold | `pix.gold.adocao_pj_por_uf` | `<preencher>` linhas (27 UFs × `<preencher>` meses fechados) |
-| Gold | `pix.gold.polos_economicos` | `<preencher>` municípios: `<preencher>` ranqueados, `<preencher>` concentrados, `<preencher>` capitais, `<preencher>` de porte pequeno |
+| Landing | arquivos em `/Volumes/pix/bronze/landing/pix/municipio` | 150 arquivos, 74 meses (nov/2020 a dez/2026) |
+| Bronze | `pix.bronze.municipio_raw` | 150 linhas (uma por arquivo), 835.470 registros de município |
+| Silver | `pix.silver.transacoes_municipio` | 412.163 linhas, 74 meses |
+| Gold | `pix.gold.adocao_pj_por_uf` | 1.971 linhas (27 UFs × 73 meses fechados) |
+| Gold | `pix.gold.polos_economicos` | 5.571 municípios: 398 ranqueados, 13 concentrados, 27 capitais, 5.133 de porte pequeno |
 
-A Bronze tem `<preencher>` registros a mais que a Silver: são os meses extraídos em mais de um dia. A Silver fica com
+A Bronze tem 423.307 registros a mais que a Silver: são os meses extraídos em mais de um dia (03/12, 06/12 e 08/12). A Silver fica com
 uma versão de cada.
 
 | Conferência | Resultado |
 |---|---|
-| landing × Bronze | `<preencher>` = `<preencher>` |
-| Silver × Bronze | `<preencher>` chaves na Bronze = `<preencher>` linhas na Silver |
-| Silver sem `extraido_em` | `<preencher>` linhas (tem que ser 0) |
-| Gold × Silver, `adocao_pj_por_uf` | R$ `<preencher>` nas duas |
-| Gold × Silver, `polos_economicos` | R$ `<preencher>` nas duas |
+| landing × Bronze | 150 = 150 |
+| Silver × Bronze | 412.163 chaves na Bronze = 412.163 linhas na Silver |
+| Silver sem `extraido_em` | 0 linhas (tem que ser 0) |
+| Gold × Silver, `adocao_pj_por_uf` | R$ 65.403.544.113.567,50 nas duas |
+| Gold × Silver, `polos_economicos` | R$ 36.362.279.287.028,47 nas duas |
 | grão da Gold | linhas = chaves nas duas |
-| `crescimento_12m_pct` por `add_months` × por `lag` | `<preencher>` diferenças em `<preencher>` linhas |
+| `crescimento_12m_pct` por `add_months` × por `lag` | 0 diferenças em 1.971 linhas |
 
 Run do Job com todas as tasks verdes:
 
 ![Run do Job pipeline_pix](docs/job_run.png)
 
-`DESCRIBE HISTORY` da Silver: o `MERGE` do run com `extrair=nao`, com 0 linhas inseridas e 0 atualizadas:
+`DESCRIBE HISTORY` da Silver: o `MERGE` do run com `extrair=nao` (versão 3), com 0 linhas inseridas e 0 atualizadas:
 
 ![Idempotência da Silver](docs/silver_idempotencia.png)
