@@ -298,12 +298,19 @@ carregar_bronze(LANDING, TABELA, CKPT)
 # MAGIC ## 6 · Conferências da Bronze
 # MAGIC A Bronze tem que concordar com a landing: um arquivo, uma linha. E cada linha tem que ser do mês da pasta
 # MAGIC de onde veio, sem município repetido. São as mesmas conferências da extração, agora feitas sobre a tabela.
+# MAGIC Se o número de arquivos não bate com o de linhas, ou se alguma linha chega sem `extraido_em`, a célula **falha**
+# MAGIC e derruba o Job.
 
 # COMMAND ----------
 
 na_bronze = spark.table(TABELA).count()
 print(f"arquivos na landing: {len(arquivos)}   linhas na Bronze: {na_bronze}   "
       f"bate: {len(arquivos) == na_bronze}")
+
+# um arquivo, uma linha: se não bate, o checkpoint e a tabela se desencontraram (ou um arquivo não foi lido)
+if len(arquivos) != na_bronze:
+    raise Exception(f"Bronze × landing não bate: {len(arquivos)} arquivo(s) na landing e {na_bronze} linha(s) na Bronze. "
+                    "Confira o checkpoint (Recomeçar do zero apaga tabela e checkpoint juntos)")
 
 # extraido_em é a versão da Silver: sem ele, o MERGE nunca atualiza nada (s.extraido_em > NULL não é verdade)
 sem_versao = spark.table(TABELA).where("extraido_em IS NULL").count()
