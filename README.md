@@ -4,7 +4,6 @@ Pipeline medalhão (Bronze → Silver → Gold) no **Databricks Free Edition** c
 da API de dados abertos do Banco Central, para responder **onde, fora das capitais, há economia local forte e
 empresas já digitalizadas**.
 
-Projeto final do curso **Lakehouse Sísmico em 4 Aulas**.
 
 Resumo visual, com os gráficos e as conferências: **https://laysoncrisley.github.io/lakehouse-pix/**
 
