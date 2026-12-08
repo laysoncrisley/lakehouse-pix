@@ -95,6 +95,10 @@ Print do run com todas as tasks verdes:
 
 ![Run do Job pipeline_pix](job_run.png)
 
+`DESCRIBE HISTORY` da Silver: o `MERGE` do run com `extrair=nao`, com 0 linhas inseridas e 0 atualizadas:
+
+![Idempotência da Silver](silver_idempotencia.png)
+
 ## Onde travou
 
 Na versão. Conferindo os números depois do primeiro run do Job, a coluna `extraido_em` estava **nula em todas as linhas**
@@ -133,6 +137,8 @@ Depois, uma carga com `inicio=202011` relê a landing inteira e reconstrói Bron
 O GitHub mostra a `main` por padrão, e é ela que o corretor abre. Toda a entrega está na `ajustes-entrega` até o merge.
 
 - [ ] `git push` dos commits novos da `ajustes-entrega` (o Pull Request #1 se atualiza sozinho);
+- [ ] salvar `docs/job_run.png` (tela do run com as 3 tasks verdes, **sem a URL do workspace aparecendo**);
+- [ ] salvar `docs/silver_idempotencia.png` (`DESCRIBE HISTORY` da Silver com o `MERGE` do run `extrair=nao`: 0 inseridas, 0 atualizadas);
 - [ ] revisar o Pull Request #1 (`ajustes-entrega` → `main`, já aberto no GitHub) e fazer o merge;
 - [ ] conferir que a `main` mostra o README novo e as pastas `resources/` e `docs/`;
 - [ ] criar a tag `v1.0-entrega` na `main`: `git checkout main && git pull && git tag v1.0-entrega && git push origin v1.0-entrega`;
