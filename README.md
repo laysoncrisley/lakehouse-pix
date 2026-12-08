@@ -6,6 +6,21 @@ empresas já digitalizadas**.
 
 Projeto final do curso **Lakehouse Sísmico em 4 Aulas**.
 
+## Requisitos da entrega · onde conferir
+
+| # | Requisito | Onde conferir |
+|---|---|---|
+| 1 | Catálogo próprio, schemas e volume `landing` | [`bronze_ingestao.py`](notebooks/bronze_ingestao.py) (primeira célula SQL) |
+| 2 | Extração conferida contra a API | [`bronze_ingestao.py`](notebooks/bronze_ingestao.py) §3 + [`docs/ENTREGA.md`](docs/ENTREGA.md) |
+| 3 | Bronze parametrizada | widgets `inicio`/`fim`/`extrair` + [`resources/pipeline_pix.job.yml`](resources/pipeline_pix.job.yml) |
+| 4 | Silver com contrato + `MERGE` com versão, 2º `MERGE` = 0 | [`03_silver.py`](notebooks/03_silver.py) §0 e §5 + print [`docs/silver_idempotencia.png`](docs/silver_idempotencia.png) |
+| 5 | Data quality | [`03_silver.py`](notebooks/03_silver.py) §4 + tabela `pix.silver.qualidade_execucoes` |
+| 6 | Gold com conferência | [`04_gold.py`](notebooks/04_gold.py) §3 (com `assert_true`) |
+| 7 | Repositório com commits ao longo do trabalho | histórico + tag `v1.0-entrega` |
+| 8 | Job no bundle | [`databricks.yml`](databricks.yml) + [`resources/`](resources/) + print [`docs/job_run.png`](docs/job_run.png) |
+| 9 | README | este arquivo |
+| 10 | Chave de API | não se aplica: API sem chave, e o repositório não tem host nem token |
+
 ---
 
 ## 1 · A API
