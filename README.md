@@ -193,6 +193,18 @@ Por padrão o Job manda `inicio` e `fim` vazios, e o notebook entende isso como 
 | `extrair` | Job | `sim` | `sim` chama a API; `nao` usa só a landing |
 | `prova_idempotencia` | task `silver` | `sim` | roda o 2º `MERGE` e exige 0 linhas afetadas |
 
+## Limitações conhecidas
+
+- **Uma versão por dia.** O nome do arquivo usa a data da extração. Duas extrações no mesmo dia sobrescrevem o arquivo,
+  e o Auto Loader não relê um arquivo que já viu: a versão do dia é a da primeira carga.
+- **O mês corrente é parcial.** Ele fica na Silver, mas a Gold o ignora.
+- **`empresas_recebedoras` é um indicador de alcance, e não um censo.** Uma empresa com operação em dois municípios
+  conta duas vezes.
+- **Porte da cidade.** A API não traz população: o porte usa a média de pessoas físicas pagadoras por mês.
+- **Cortes do ranking.** Os valores de 50 mil pessoas e 3× a mediana foram escolhidos olhando o dado. Não foram
+  validados contra uma fonte externa.
+- **`sem_movimento`.** A regra existe, mas teve 0 violações até agora.
+
 ## 7 · Estrutura do repositório
 
 ```
