@@ -367,10 +367,12 @@ else:
 
 # MAGIC %md
 # MAGIC ## 6 · Conferências: a Silver contra a Bronze
+# MAGIC Cada chave distinta da Bronze tem que virar exatamente uma linha na Silver. Se `bate` for falso, a célula
+# MAGIC **falha** e derruba o Job: a Silver perdeu ou duplicou linha no caminho.
 
 # COMMAND ----------
 
-display(spark.sql(f"""
+conferencia = spark.sql(f"""
     WITH bronze AS (
             -- count(DISTINCT a, b) ignora as linhas em que a ou b é nulo: sem o coalesce, as 74 linhas N/D somem da conta
       SELECT count(DISTINCT v.AnoMes, coalesce(v.Municipio_Ibge, 0)) AS chaves
@@ -384,7 +386,13 @@ display(spark.sql(f"""
            min(mes)                                       AS primeiro_mes,
            max(mes)                                       AS ultimo_mes
     FROM {SILVER}
-"""))
+""")
+display(conferencia)
+
+c = conferencia.first()
+if not c.bate:
+    raise Exception(f"Silver × Bronze não bate: {c.chaves_na_bronze} chave(s) distinta(s) na Bronze e "
+                    f"{c.linhas_na_silver} linha(s) na Silver")
 
 # COMMAND ----------
 
