@@ -89,3 +89,13 @@ R$ 274,1 bi. A Gold não foi afetada, porque usa só meses fechados e novembro v
 
 Correção: `extraido_em` agora sai de `_metadata.file_path` com `regexp_extract`, e a Bronze **para** se alguma linha
 chegar sem ele. Para corrigir o que já estava gravado, Bronze e Silver foram recriadas do zero a partir da landing `<confirmar depois de recriar>`.
+
+## Antes de enviar
+
+O GitHub mostra a `main` por padrão, e é ela que o corretor abre. Toda a entrega está na `ajustes-entrega` até o merge.
+
+- [ ] `git push` dos commits novos da `ajustes-entrega` (o Pull Request #1 se atualiza sozinho);
+- [ ] revisar o Pull Request #1 (`ajustes-entrega` → `main`, já aberto no GitHub) e fazer o merge;
+- [ ] conferir que a `main` mostra o README novo e as pastas `resources/` e `docs/`;
+- [ ] criar a tag `v1.0-entrega` na `main`: `git checkout main && git pull && git tag v1.0-entrega && git push origin v1.0-entrega`;
+- [ ] no formulário da issue, usar o link da tag: `https://github.com/laysoncrisley/lakehouse-pix/tree/v1.0-entrega`.
