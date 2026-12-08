@@ -243,6 +243,9 @@
 # MAGIC ## 3 · Conferências: a Gold contra a Silver
 # MAGIC Cada Gold tem que somar o mesmo que a Silver com os **mesmos filtros**. Se uma consulta perder ou duplicar
 # MAGIC linha no caminho (um `GROUP BY` com coluna a mais, um filtro esquecido), a soma denuncia.
+# MAGIC
+# MAGIC As duas primeiras consultas **mostram** a conta. A terceira, com `assert_true`, **derruba o Job** se a soma ou o
+# MAGIC grão não baterem: a conferência agora derruba o Job, e não fica só um `bate = false` numa execução verde.
 
 # COMMAND ----------
 
@@ -268,6 +271,31 @@
 # MAGIC SELECT 'adocao_pj_por_uf' AS gold, count(*) AS linhas, count(DISTINCT uf, mes) AS chaves FROM pix.gold.adocao_pj_por_uf
 # MAGIC UNION ALL
 # MAGIC SELECT 'polos_economicos', count(*), count(DISTINCT municipio_ibge) FROM pix.gold.polos_economicos;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- as mesmas conferências, agora com dente: assert_true falha a célula (e o Job) quando a condição é falsa
+# MAGIC SELECT
+# MAGIC   assert_true(
+# MAGIC     (SELECT sum(vl_recebedor_pj) FROM silver_fechada)
+# MAGIC       = (SELECT sum(vl_recebido_pj) FROM pix.gold.adocao_pj_por_uf),
+# MAGIC     'Gold adocao_pj_por_uf não bate com a Silver: a soma de vl_recebido_pj é diferente da Silver filtrada'
+# MAGIC   ) AS soma_adocao_pj_por_uf,
+# MAGIC   assert_true(
+# MAGIC     (SELECT sum(vl_recebedor_pf + vl_recebedor_pj) FROM silver_fechada
+# MAGIC       WHERE mes > add_months((SELECT max(mes) FROM silver_fechada), -12))
+# MAGIC       = (SELECT sum(vl_recebido) FROM pix.gold.polos_economicos),
+# MAGIC     'Gold polos_economicos não bate com a Silver: a soma de vl_recebido é diferente da Silver filtrada nos 12 meses'
+# MAGIC   ) AS soma_polos_economicos,
+# MAGIC   assert_true(
+# MAGIC     (SELECT count(*) = count(DISTINCT uf, mes) FROM pix.gold.adocao_pj_por_uf),
+# MAGIC     'Gold adocao_pj_por_uf com chave repetida: linhas <> chaves (uf, mes)'
+# MAGIC   ) AS grao_adocao_pj_por_uf,
+# MAGIC   assert_true(
+# MAGIC     (SELECT count(*) = count(DISTINCT municipio_ibge) FROM pix.gold.polos_economicos),
+# MAGIC     'Gold polos_economicos com chave repetida: linhas <> chaves (municipio_ibge)'
+# MAGIC   ) AS grao_polos_economicos;
 
 # COMMAND ----------
 
