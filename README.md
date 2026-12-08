@@ -196,27 +196,29 @@ Por padrão o Job manda `inicio` e `fim` vazios, e o notebook entende isso como 
 
 ## 8 · Resultados
 
-Contagens de 06/12/2026, depois dos dois runs do Job:
+Contagens de `<preencher>`, nas tabelas recriadas depois da correção do `extraido_em` (roteiro em
+[docs/ENTREGA.md](docs/ENTREGA.md)):
 
 | Camada | Tabela | Linhas |
 |---|---|---|
-| Landing | arquivos em `/Volumes/pix/bronze/landing/pix/municipio` | 76 arquivos, 74 meses (nov/2020 a dez/2026) |
-| Bronze | `pix.bronze.municipio_raw` | 76 linhas (uma por arquivo), 423.307 registros de município |
-| Silver | `pix.silver.transacoes_municipio` | 412.163 linhas, 74 meses |
-| Gold | `pix.gold.adocao_pj_por_uf` | 1.971 linhas (27 UFs × 73 meses fechados) |
-| Gold | `pix.gold.polos_economicos` | 5.571 municípios: 398 ranqueados, 13 concentrados, 27 capitais, 5.133 de porte pequeno |
+| Landing | arquivos em `/Volumes/pix/bronze/landing/pix/municipio` | `<preencher>` arquivos, `<preencher>` meses (nov/2020 a `<preencher>`) |
+| Bronze | `pix.bronze.municipio_raw` | `<preencher>` linhas (uma por arquivo), `<preencher>` registros de município |
+| Silver | `pix.silver.transacoes_municipio` | `<preencher>` linhas, `<preencher>` meses |
+| Gold | `pix.gold.adocao_pj_por_uf` | `<preencher>` linhas (27 UFs × `<preencher>` meses fechados) |
+| Gold | `pix.gold.polos_economicos` | `<preencher>` municípios: `<preencher>` ranqueados, `<preencher>` concentrados, `<preencher>` capitais, `<preencher>` de porte pequeno |
 
-A Bronze tem 11.144 registros a mais que a Silver: são nov/2026 e dez/2026, extraídos em dois dias (2 × 5.572).
-A Silver fica com uma versão de cada.
+A Bronze tem `<preencher>` registros a mais que a Silver: são os meses extraídos em mais de um dia. A Silver fica com
+uma versão de cada.
 
 | Conferência | Resultado |
 |---|---|
-| landing × Bronze | 76 = 76 |
-| Silver × Bronze | 412.163 chaves na Bronze = 412.163 linhas na Silver |
-| Gold × Silver, `adocao_pj_por_uf` | R$ 65.403.543.612.210,89 nas duas |
-| Gold × Silver, `polos_economicos` | R$ 36.362.275.370.050,43 nas duas |
+| landing × Bronze | `<preencher>` = `<preencher>` |
+| Silver × Bronze | `<preencher>` chaves na Bronze = `<preencher>` linhas na Silver |
+| Silver sem `extraido_em` | `<preencher>` linhas (tem que ser 0) |
+| Gold × Silver, `adocao_pj_por_uf` | R$ `<preencher>` nas duas |
+| Gold × Silver, `polos_economicos` | R$ `<preencher>` nas duas |
 | grão da Gold | linhas = chaves nas duas |
-| `crescimento_12m_pct` por `add_months` × por `lag` | 0 diferenças em 1.971 linhas |
+| `crescimento_12m_pct` por `add_months` × por `lag` | `<preencher>` diferenças em `<preencher>` linhas |
 
 Run do Job com todas as tasks verdes:
 
