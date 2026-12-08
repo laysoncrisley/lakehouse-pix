@@ -6,6 +6,8 @@ empresas já digitalizadas**.
 
 Projeto final do curso **Lakehouse Sísmico em 4 Aulas**.
 
+Resumo visual, com os gráficos e as conferências: **https://laysoncrisley.github.io/lakehouse-pix/**
+
 ## Requisitos da entrega · onde conferir
 
 | # | Requisito | Onde conferir |
@@ -223,6 +225,7 @@ Por padrão o Job manda `inicio` e `fim` vazios, e o notebook entende isso como 
 │   ├── 03_silver.py               # → pix.silver.transacoes_municipio (+ qualidade_execucoes)
 │   └── 04_gold.py                 # → pix.gold.adocao_pj_por_uf e pix.gold.polos_economicos
 ├── docs/
+│   ├── index.html                 # página do GitHub Pages: gráficos, conferências e prints
 │   ├── ENTREGA.md                 # rascunho da issue de entrega
 │   ├── job_run.png                # print do run do Job, com as 3 tasks verdes
 │   └── silver_idempotencia.png    # print do DESCRIBE HISTORY da Silver: MERGE com 0 inseridas e 0 atualizadas
