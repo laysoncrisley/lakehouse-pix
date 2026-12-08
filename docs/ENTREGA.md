@@ -103,7 +103,7 @@ Print do run com todas as tasks verdes:
 
 ![Run do Job pipeline_pix](job_run.png)
 
-`DESCRIBE HISTORY` da Silver: o `MERGE` do run com `extrair=nao`, com 0 linhas inseridas e 0 atualizadas:
+`DESCRIBE HISTORY` da Silver: o `MERGE` do run com `extrair=nao` (versão 3), com 0 linhas inseridas e 0 atualizadas:
 
 ![Idempotência da Silver](silver_idempotencia.png)
 
