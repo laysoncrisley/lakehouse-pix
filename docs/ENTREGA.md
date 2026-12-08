@@ -1,7 +1,7 @@
 # Entrega · Projeto final · lakehouse-pix
 
-> Rascunho da issue de entrega (template `projeto-final.yml`). Os números marcados com `<preencher>` são reconfirmados
-> nas tabelas **recriadas** depois da correção do `extraido_em`, seguindo o roteiro abaixo.
+> Rascunho da issue de entrega (template `projeto-final.yml`). Os números são de 08/12/2026, nas tabelas **recriadas**
+> depois da correção do `extraido_em`, seguindo o roteiro abaixo. Só a revisão pelo CDF espera o run do dia seguinte.
 
 ## Roteiro de reexecução (antes de preencher os números)
 
@@ -19,7 +19,7 @@ A conferência que prova que a correção do `extraido_em` valeu, e que precisa 
 SELECT count_if(extraido_em IS NULL) AS sem_versao FROM pix.silver.transacoes_municipio
 ```
 
-Resultado: `sem_versao = <preencher>`. Data da reexecução: `<preencher>`.
+Resultado: `sem_versao = 0`. Data da reexecução: 08/12/2026.
 
 ## Repositório
 
@@ -40,12 +40,12 @@ e `pix.gold.polos_economicos` (municípios que atraem dinheiro de fora, com o ra
 
 | Conferência | Resultado |
 |---|---|
-| landing × API: sem paginação, mês certo, sem município repetido, mês não vazio (antes de gravar cada arquivo) | `<preencher>` meses gravados, `<preencher>` falhas |
-| Bronze × landing: arquivos na landing = linhas na Bronze | `<preencher>` = `<preencher>` · `bate = <preencher>` |
-| Silver × Bronze: chaves distintas na Bronze = linhas na Silver | `<preencher>` = `<preencher>` · `bate = <preencher>` |
-| Gold × Silver: soma de `adocao_pj_por_uf` = Silver filtrada | R$ `<preencher>` nas duas · `bate = <preencher>` |
-| Gold × Silver: soma de `polos_economicos` = Silver filtrada (12 meses) | R$ `<preencher>` nas duas · `bate = <preencher>` |
-| Grão da Gold: `linhas = chaves` nas duas | `<preencher>` = `<preencher>` e `<preencher>` = `<preencher>` |
+| landing × API: sem paginação, mês certo, sem município repetido, mês não vazio (antes de gravar cada arquivo) | 74 meses gravados, 0 falhas |
+| Bronze × landing: arquivos na landing = linhas na Bronze | 150 = 150 · `bate = true` |
+| Silver × Bronze: chaves distintas na Bronze = linhas na Silver | 412.163 = 412.163 · `bate = true` |
+| Gold × Silver: soma de `adocao_pj_por_uf` = Silver filtrada | R$ 65.403.544.113.567,50 nas duas · `bate = true` |
+| Gold × Silver: soma de `polos_economicos` = Silver filtrada (12 meses) | R$ 36.362.279.287.028,47 nas duas · `bate = true` |
+| Grão da Gold: `linhas = chaves` nas duas | 1.971 = 1.971 e 5.571 = 5.571 |
 
 ## Idempotência
 
@@ -53,12 +53,12 @@ As duas provas vêm do run com `extrair=nao` (`databricks bundle run pipeline_pi
 
 | Onde | Esperado | Obtido |
 |---|---|---|
-| Bronze: "nesta execução" | 0 linhas | `<preencher>` |
-| Silver: 2º `MERGE`, `num_affected_rows` (célula automática, `prova_idempotencia=sim`) | 0 | `<preencher>` (a célula falharia se não fosse 0) |
-| Silver: 1º `MERGE` do run, no `DESCRIBE HISTORY` | inseridas 0, atualizadas 0 | inseridas `<preencher>`, atualizadas `<preencher>` |
-| Silver × Bronze: `bate` | `true` | `<preencher>` |
-| Gold × Silver: `bate` nas duas Gold | `true` | `<preencher>` |
-| Grão da Gold: `linhas = chaves` nas duas | `true` | `<preencher>` |
+| Bronze: "nesta execução" | 0 linhas | 0 (nenhuma versão nova da tabela no `DESCRIBE HISTORY`) |
+| Silver: 2º `MERGE`, `num_affected_rows` (célula automática, `prova_idempotencia=sim`) | 0 | 0 (a célula falharia se não fosse 0) |
+| Silver: 1º `MERGE` do run, no `DESCRIBE HISTORY` | inseridas 0, atualizadas 0 | inseridas 0, atualizadas 0 |
+| Silver × Bronze: `bate` | `true` | `true` |
+| Gold × Silver: `bate` nas duas Gold | `true` | `true` (o `assert_true` passou) |
+| Grão da Gold: `linhas = chaves` nas duas | `true` | `true` |
 
 O outro lado da idempotência: quando a fonte muda, a Silver muda junto (seção 7 da Silver, sobre o Change Data Feed,
 depois de runs com `extrair=sim` em dois dias diferentes).
@@ -70,28 +70,28 @@ depois de runs com `extrair=sim` em dois dias diferentes).
 
 ## Regras de data quality
 
-Resultado de `pix.silver.qualidade_execucoes` na última execução (`<preencher>` linhas avaliadas):
+Resultado de `pix.silver.qualidade_execucoes` na última execução (412.163 linhas avaliadas):
 
 | Regra | Ação | Linhas violadas |
 |---|---|---|
-| `chave_nula` | para o pipeline | `<preencher>` |
-| `mes_no_futuro` | para o pipeline | `<preencher>` |
-| `capitais_faltando` (só meses fechados; conta meses) | para o pipeline | `<preencher>` |
-| `municipio_nao_informado` | marca a linha | `<preencher>` (a linha `N/D` de cada mês) |
-| `valor_negativo` | marca a linha | `<preencher>` |
-| `pessoas_maior_que_transacoes` | marca a linha | `<preencher>` |
-| `codigo_fora_da_uf` | marca a linha | `<preencher>` |
-| `sem_movimento` | marca a linha | `<preencher>` |
+| `chave_nula` | para o pipeline | 0 |
+| `mes_no_futuro` | para o pipeline | 0 |
+| `capitais_faltando` (só meses fechados; conta meses) | para o pipeline | 0 |
+| `municipio_nao_informado` | marca a linha | 74 (a linha `N/D` de cada mês) |
+| `valor_negativo` | marca a linha | 0 |
+| `pessoas_maior_que_transacoes` | marca a linha | 0 |
+| `codigo_fora_da_uf` | marca a linha | 0 |
+| `sem_movimento` | marca a linha | 0 |
 
 Decisão de escopo, com contagem (seção 6 da Silver):
 
 | Decisão | Linhas |
 |---|---|
-| mês corrente (parcial) mantido na Silver | `<preencher>` |
-| linha N/D (`municipio_ibge = 0`) mantida e marcada | `<preencher>` |
-| linhas marcadas por alguma regra de DQ | `<preencher>` |
-| linhas limpas | `<preencher>` |
-| total | `<preencher>` |
+| mês corrente (parcial) mantido na Silver | 5.572 |
+| linha N/D (`municipio_ibge = 0`) mantida e marcada | 74 |
+| linhas marcadas por alguma regra de DQ | 74 |
+| linhas limpas | 412.089 |
+| total | 412.163 |
 
 ## Job
 
