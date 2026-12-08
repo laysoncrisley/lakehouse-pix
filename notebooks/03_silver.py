@@ -84,7 +84,11 @@ QUALIDADE    = "pix.silver.qualidade_execucoes"
 COLUNAS      = spark.table(SILVER).columns          # o contrato, lido da própria tabela
 MES_CORRENTE = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-01")
 
-print(f"{BRONZE} -> {SILVER}   mês corrente: {MES_CORRENTE}")
+# sim = depois do MERGE, roda o MERGE de novo e falha se ele mexer em alguma linha (seção 5)
+dbutils.widgets.dropdown("prova_idempotencia", "sim", ["sim", "nao"])
+PROVA_IDEMPOTENCIA = dbutils.widgets.get("prova_idempotencia") == "sim"
+
+print(f"{BRONZE} -> {SILVER}   mês corrente: {MES_CORRENTE}   prova_idempotencia={PROVA_IDEMPOTENCIA}")
 
 # COMMAND ----------
 
@@ -112,7 +116,7 @@ print(f"explodido: {explodido.count():>8,} linhas (município x mês x extraçã
 # MAGIC | `vl_*` | `VL_*` | `DECIMAL(18,2)`. O maior município passa de R$ 100 bilhões por mês: cabe com folga em 16 dígitos |
 # MAGIC | `qt_*`, `qt_pes_*` | `QT_*`, `QT_PES_*` | `BIGINT` |
 # MAGIC | `uf` | não existe | derivada de `Estado_Ibge`: a Gold agrupa por sigla |
-# MAGIC | `capital` | não existe | lista fixa dos 27 códigos IBGE. Uma conferência confere que as 27 aparecem em todo mês |
+# MAGIC | `capital` | não existe | lista fixa dos 27 códigos IBGE. Uma conferência confere que as 27 aparecem em todo mês fechado |
 # MAGIC | `_hash` | não existe | resumo dos valores de negócio: é o que diz se uma extração nova **mudou** alguma coisa |
 
 # COMMAND ----------
@@ -219,7 +223,7 @@ print(f"depois: {origem.count():>8,} linhas, uma por (mes, municipio_ibge)".repl
 # MAGIC | `chave_nula` | sem `mes` ou `municipio_ibge` não há `MERGE` possível. Na 1ª execução ela pegou **74 linhas reais**, uma por mês: a linha `N/D` da API, tratada abaixo | **para o pipeline** |
 # MAGIC | `municipio_nao_informado` | a API manda todo mês uma linha `N/D` / `NAO INFORMADO`, sem código. É Pix de verdade, sem município atribuído. Recebe a chave substituta `municipio_ibge = 0` | marca a linha. A Gold filtra `municipio_ibge > 0` |
 # MAGIC | `mes_no_futuro` | dado de um mês que ainda não começou é erro da fonte ou do código | **para o pipeline** |
-# MAGIC | `capitais_faltando` | as 27 capitais têm que estar em todo mês: se faltar uma, a extração veio incompleta ou a lista está errada | **para o pipeline** |
+# MAGIC | `capitais_faltando` | as 27 capitais têm que estar em todo mês **fechado**: se faltar uma, a extração veio incompleta ou a lista está errada. O mês corrente fica de fora porque é parcial: nos primeiros dias, uma capital pode ainda não ter aparecido na API sem que haja erro, e o Job cairia à toa | **para o pipeline** |
 # MAGIC | `valor_negativo` | valor e quantidade de transação liquidada não podem ser negativos | marca a linha |
 # MAGIC | `pessoas_maior_que_transacoes` | `qt_pes_*` conta pessoas distintas: não pode passar do número de transações do mesmo tipo | marca a linha |
 # MAGIC | `codigo_fora_da_uf` | os 2 primeiros dígitos do código IBGE são a UF: se não batem, o município está na UF errada ou o código é inválido | marca a linha |
@@ -252,11 +256,13 @@ alertas = F.array(*[F.when(F.expr(regra), F.lit(nome)) for nome, regra in REGRAS
 origem = origem.withColumn("dq_alertas", F.filter(alertas, lambda x: x.isNotNull()))
 origem.cache()
 
-# as regras que param, calculadas sobre a origem inteira
-meses_com_capitais_faltando = (origem.where("capital").groupBy("mes").count()
+# as regras que param, calculadas sobre a origem inteira. capitais_faltando olha só os meses fechados:
+# o mês corrente é parcial, e uma capital ainda ausente nos primeiros dias não é erro
+fechados = origem.where(F.col("mes") < F.lit(MES_CORRENTE).cast("date"))
+meses_com_capitais_faltando = (fechados.where("capital").groupBy("mes").count()
                                .where("count <> 27").count()
-                               + origem.select("mes").distinct()
-                                 .join(origem.where("capital").select("mes").distinct(), "mes", "left_anti").count())
+                               + fechados.select("mes").distinct()
+                                 .join(fechados.where("capital").select("mes").distinct(), "mes", "left_anti").count())
 
 REGRAS_QUE_PARAM = {
     "chave_nula":        origem.where("mes IS NULL OR municipio_ibge IS NULL").count(),
@@ -337,17 +343,36 @@ display(merge_silver(origem))
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC Primeira execução: tudo inserido. Agora **rode a célula do MERGE de novo**: o esperado é
-# MAGIC `num_affected_rows = 0`. É a prova de idempotência que vai na entrega.
+# MAGIC ### A prova de idempotência: o 2º `MERGE` afeta zero linhas
+# MAGIC Com `prova_idempotencia = sim` (o default, e o que o Job manda), a célula abaixo roda o **mesmo** `MERGE`, com a
+# MAGIC **mesma** origem, logo depois do primeiro. Tudo o que a origem traz já está na Silver com a mesma `extraido_em`,
+# MAGIC então nenhuma condição do `MERGE` casa: o esperado é `num_affected_rows = 0`. Se der outro número, a célula
+# MAGIC **falha**: a Silver estaria sendo reescrita a cada execução. É a prova que vai na entrega, e ela sai também no Job.
+
+# COMMAND ----------
+
+if PROVA_IDEMPOTENCIA:
+    segundo_merge = merge_silver(origem)
+    display(segundo_merge)
+    afetadas = segundo_merge.first()["num_affected_rows"]
+    if afetadas != 0:
+        raise Exception(
+            f"Idempotência quebrada: o 2º MERGE, com a mesma origem, afetou {afetadas} linha(s) em vez de 0. "
+            "Rodar o pipeline de novo está reescrevendo a Silver: confira a condição do WHEN MATCHED e o _hash.")
+    print("2º MERGE: num_affected_rows = 0. Rodar de novo não muda nada.")
+else:
+    print("prova_idempotencia=nao: 2º MERGE não executado")
 
 # COMMAND ----------
 
 # MAGIC %md
 # MAGIC ## 6 · Conferências: a Silver contra a Bronze
+# MAGIC Cada chave distinta da Bronze tem que virar exatamente uma linha na Silver. Se `bate` for falso, a célula
+# MAGIC **falha** e derruba o Job: a Silver perdeu ou duplicou linha no caminho.
 
 # COMMAND ----------
 
-display(spark.sql(f"""
+conferencia = spark.sql(f"""
     WITH bronze AS (
             -- count(DISTINCT a, b) ignora as linhas em que a ou b é nulo: sem o coalesce, as 74 linhas N/D somem da conta
       SELECT count(DISTINCT v.AnoMes, coalesce(v.Municipio_Ibge, 0)) AS chaves
@@ -361,7 +386,13 @@ display(spark.sql(f"""
            min(mes)                                       AS primeiro_mes,
            max(mes)                                       AS ultimo_mes
     FROM {SILVER}
-"""))
+""")
+display(conferencia)
+
+c = conferencia.first()
+if not c.bate:
+    raise Exception(f"Silver × Bronze não bate: {c.chaves_na_bronze} chave(s) distinta(s) na Bronze e "
+                    f"{c.linhas_na_silver} linha(s) na Silver")
 
 # COMMAND ----------
 
@@ -378,10 +409,101 @@ display(spark.sql(f"""
 
 # COMMAND ----------
 
+# MAGIC %md
+# MAGIC ### As decisões de escopo, com a contagem de linhas
+# MAGIC A Silver guarda **tudo** o que a API mandou. Duas decisões de escopo mantêm na tabela linhas que uma pergunta de
+# MAGIC negócio não usaria: o **mês corrente**, que é parcial, e a linha **N/D** de cada mês, com a chave substituta
+# MAGIC `municipio_ibge = 0`. Nenhuma das duas é apagada: a Gold filtra meses fechados e linhas sem `dq_alertas`. A tabela
+# MAGIC abaixo mostra quantas linhas cada decisão afeta.
+
+# COMMAND ----------
+
+display(spark.sql(f"""
+    SELECT 'mês corrente (parcial) mantido na Silver'      AS decisao, count_if(mes = DATE'{MES_CORRENTE}') AS linhas FROM {SILVER}
+    UNION ALL
+    SELECT 'linha N/D (municipio_ibge = 0) mantida e marcada', count_if(municipio_ibge = 0)          FROM {SILVER}
+    UNION ALL
+    SELECT 'linhas marcadas por alguma regra de DQ',          count_if(size(dq_alertas) > 0)         FROM {SILVER}
+    UNION ALL
+    SELECT 'linhas limpas',                                   count_if(size(dq_alertas) = 0)         FROM {SILVER}
+    UNION ALL
+    SELECT 'total',                                           count(*)                               FROM {SILVER}
+"""))
+
+# COMMAND ----------
+
 display(spark.sql(f"DESCRIBE HISTORY {SILVER}")
         .select("version", "timestamp", "operation",
                 F.col("operationMetrics")["numTargetRowsInserted"].alias("inseridas"),
                 F.col("operationMetrics")["numTargetRowsUpdated"].alias("atualizadas")))
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## 7 · As revisões que entraram (Change Data Feed)
+# MAGIC O 2º `MERGE = 0` prova que rodar de novo **não** mexe em nada. Falta provar o outro lado: quando a fonte muda, a
+# MAGIC Silver **muda junto**. Antes da correção do `extraido_em`, o 2º `MERGE` dava 0 pelo motivo errado: nem o 1º
+# MAGIC atualizava.
+# MAGIC
+# MAGIC - O **mês corrente** é reextraído todo dia, e o anterior também, porque ainda pode receber revisão. Cada dia vira um
+# MAGIC   arquivo novo na landing (`extraido_em=AAAAMMDD.json`).
+# MAGIC - O **`_hash`** decide se mudou: extração mais nova com os mesmos valores não reescreve a linha.
+# MAGIC - O **Change Data Feed** guarda o antes (`update_preimage`) e o depois (`update_postimage`) de cada linha atualizada.
+# MAGIC
+# MAGIC O esperado: inserções no primeiro `MERGE` e, depois, atualizações **só** no mês corrente e no anterior. Se a
+# MAGIC consulta vier sem atualização, não é erro: o Job ainda não rodou com `extrair=sim` em dois dias diferentes.
+
+# COMMAND ----------
+
+mudancas = spark.sql(f"""
+    SELECT _commit_version,
+           _change_type,
+           count(*) AS linhas,
+           min(mes) AS mes_minimo,
+           max(mes) AS mes_maximo
+    FROM table_changes('{SILVER}', 1)
+    GROUP BY _commit_version, _change_type
+    ORDER BY _commit_version, _change_type
+""")
+display(mudancas)
+
+atualizadas = (mudancas.where("_change_type = 'update_postimage'")
+                       .agg(F.sum("linhas").alias("linhas"), F.min("mes_minimo").alias("de"),
+                            F.max("mes_maximo").alias("ate"))
+                       .first())
+if not atualizadas.linhas:
+    print("nenhuma revisão ainda: rode o Job em outro dia com extrair=sim")
+else:
+    print(f"revisões: {atualizadas.linhas:,} linha(s) atualizada(s), de {atualizadas.de} a {atualizadas.ate}"
+          .replace(",", "."))
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Antes e depois: São Paulo no mês corrente
+# MAGIC Uma capital como exemplo (`municipio_ibge = 3550308`): o valor pago por pessoas físicas na versão anterior e na
+# MAGIC versão nova, lado a lado, com a data da extração de cada uma.
+
+# COMMAND ----------
+
+antes_depois = spark.sql(f"""
+    SELECT _commit_version,
+           _commit_timestamp,
+           _change_type,
+           mes,
+           municipio,
+           extraido_em,
+           vl_pagador_pf
+    FROM table_changes('{SILVER}', 1)
+    WHERE municipio_ibge = 3550308
+      AND mes = DATE'{MES_CORRENTE}'
+      AND _change_type IN ('update_preimage', 'update_postimage')
+    ORDER BY _commit_version, _change_type DESC     -- preimage antes de postimage
+""")
+if antes_depois.isEmpty():
+    print("nenhuma revisão ainda: rode o Job em outro dia com extrair=sim")
+else:
+    display(antes_depois)
 
 # COMMAND ----------
 

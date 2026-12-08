@@ -1,0 +1,15 @@
+# Bundle do Lakehouse Pix: o Job pipeline_pix (bronze -> silver -> gold) está em resources/.
+#
+# Sem workspace.host de propósito: o repositório é público. O host vem do perfil da CLI
+# (--profile <perfil>, criado com `databricks auth login`) ou da variável de ambiente DATABRICKS_HOST.
+
+bundle:
+  name: lakehouse_pix
+
+include:
+  - resources/*.yml
+
+targets:
+  dev:
+    mode: development
+    default: true
