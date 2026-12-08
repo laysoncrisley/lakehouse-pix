@@ -60,6 +60,14 @@ As duas provas vêm do run com `extrair=nao` (`databricks bundle run pipeline_pi
 | Gold × Silver: `bate` nas duas Gold | `true` | `<preencher>` |
 | Grão da Gold: `linhas = chaves` nas duas | `true` | `<preencher>` |
 
+O outro lado da idempotência: quando a fonte muda, a Silver muda junto (seção 7 da Silver, sobre o Change Data Feed,
+depois de runs com `extrair=sim` em dois dias diferentes).
+
+| Revisão comprovada pelo CDF | Resultado |
+|---|---|
+| linhas atualizadas (`update_postimage`) | `<preencher>`, de `<preencher>` a `<preencher>` (esperado: só o mês corrente e o anterior) |
+| exemplo: São Paulo (`3550308`), mês corrente, `vl_pagador_pf` | antes R$ `<preencher>` (extração `<preencher>`) → depois R$ `<preencher>` (extração `<preencher>`) |
+
 ## Regras de data quality
 
 Resultado de `pix.silver.qualidade_execucoes` na última execução (`<preencher>` linhas avaliadas):

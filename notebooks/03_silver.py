@@ -440,6 +440,74 @@ display(spark.sql(f"DESCRIBE HISTORY {SILVER}")
 # COMMAND ----------
 
 # MAGIC %md
+# MAGIC ## 7 · As revisões que entraram (Change Data Feed)
+# MAGIC O 2º `MERGE = 0` prova que rodar de novo **não** mexe em nada. Falta provar o outro lado: quando a fonte muda, a
+# MAGIC Silver **muda junto**. Antes da correção do `extraido_em`, o 2º `MERGE` dava 0 pelo motivo errado: nem o 1º
+# MAGIC atualizava.
+# MAGIC
+# MAGIC - O **mês corrente** é reextraído todo dia, e o anterior também, porque ainda pode receber revisão. Cada dia vira um
+# MAGIC   arquivo novo na landing (`extraido_em=AAAAMMDD.json`).
+# MAGIC - O **`_hash`** decide se mudou: extração mais nova com os mesmos valores não reescreve a linha.
+# MAGIC - O **Change Data Feed** guarda o antes (`update_preimage`) e o depois (`update_postimage`) de cada linha atualizada.
+# MAGIC
+# MAGIC O esperado: inserções no primeiro `MERGE` e, depois, atualizações **só** no mês corrente e no anterior. Se a
+# MAGIC consulta vier sem atualização, não é erro: o Job ainda não rodou com `extrair=sim` em dois dias diferentes.
+
+# COMMAND ----------
+
+mudancas = spark.sql(f"""
+    SELECT _commit_version,
+           _change_type,
+           count(*) AS linhas,
+           min(mes) AS mes_minimo,
+           max(mes) AS mes_maximo
+    FROM table_changes('{SILVER}', 1)
+    GROUP BY _commit_version, _change_type
+    ORDER BY _commit_version, _change_type
+""")
+display(mudancas)
+
+atualizadas = (mudancas.where("_change_type = 'update_postimage'")
+                       .agg(F.sum("linhas").alias("linhas"), F.min("mes_minimo").alias("de"),
+                            F.max("mes_maximo").alias("ate"))
+                       .first())
+if not atualizadas.linhas:
+    print("nenhuma revisão ainda: rode o Job em outro dia com extrair=sim")
+else:
+    print(f"revisões: {atualizadas.linhas:,} linha(s) atualizada(s), de {atualizadas.de} a {atualizadas.ate}"
+          .replace(",", "."))
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Antes e depois: São Paulo no mês corrente
+# MAGIC Uma capital como exemplo (`municipio_ibge = 3550308`): o valor pago por pessoas físicas na versão anterior e na
+# MAGIC versão nova, lado a lado, com a data da extração de cada uma.
+
+# COMMAND ----------
+
+antes_depois = spark.sql(f"""
+    SELECT _commit_version,
+           _commit_timestamp,
+           _change_type,
+           mes,
+           municipio,
+           extraido_em,
+           vl_pagador_pf
+    FROM table_changes('{SILVER}', 1)
+    WHERE municipio_ibge = 3550308
+      AND mes = DATE'{MES_CORRENTE}'
+      AND _change_type IN ('update_preimage', 'update_postimage')
+    ORDER BY _commit_version, _change_type DESC     -- preimage antes de postimage
+""")
+if antes_depois.isEmpty():
+    print("nenhuma revisão ainda: rode o Job em outro dia com extrair=sim")
+else:
+    display(antes_depois)
+
+# COMMAND ----------
+
+# MAGIC %md
 # MAGIC ## Recomeçar do zero (só se precisar)
 # MAGIC A Silver não tem checkpoint: é derivada da Bronze inteira a cada execução. Apagar e rodar de novo reconstrói tudo.
 
