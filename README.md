@@ -173,6 +173,12 @@ O `databricks.yml` não tem `host`: ele vem do perfil (`--profile`) ou da variá
 Abra `notebooks/bronze_ingestao.py` no workspace e rode com `inicio=202011` (o default do widget): é o histórico inteiro,
 desde o lançamento do Pix. Depois rode `03_silver.py` e `04_gold.py`.
 
+Também dá para fazer a primeira carga pelo Job, depois do deploy (abaixo):
+
+```bash
+databricks bundle run pipeline_pix -t dev --profile <perfil> --params inicio=202011
+```
+
 ### Deploy e execução pelo bundle
 
 ```bash
@@ -217,7 +223,9 @@ Por padrão o Job manda `inicio` e `fim` vazios, e o notebook entende isso como 
 │   ├── 03_silver.py               # → pix.silver.transacoes_municipio (+ qualidade_execucoes)
 │   └── 04_gold.py                 # → pix.gold.adocao_pj_por_uf e pix.gold.polos_economicos
 ├── docs/
-│   └── ENTREGA.md                 # rascunho da issue de entrega
+│   ├── ENTREGA.md                 # rascunho da issue de entrega
+│   ├── job_run.png                # print do run do Job, com as 3 tasks verdes
+│   └── silver_idempotencia.png    # print do DESCRIBE HISTORY da Silver: MERGE com 0 inseridas e 0 atualizadas
 └── README.md
 ```
 
