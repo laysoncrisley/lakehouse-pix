@@ -88,7 +88,26 @@ R$ 274,1 bi. A Gold não foi afetada, porque usa só meses fechados e novembro v
 "2º `MERGE` = 0" estava certo, mas por um motivo errado: nem o 1º atualizava.
 
 Correção: `extraido_em` agora sai de `_metadata.file_path` com `regexp_extract`, e a Bronze **para** se alguma linha
-chegar sem ele. Para corrigir o que já estava gravado, Bronze e Silver foram recriadas do zero a partir da landing `<confirmar depois de recriar>`.
+chegar sem ele. Para corrigir o que já estava gravado, a Bronze foi apagada junto com o checkpoint, a Silver foi
+apagada, e as duas foram recarregadas a partir da landing. A landing **não** foi apagada: os arquivos já tinham a data
+certa no nome, só a leitura estava errada.
+
+### Como recriar
+
+Os comandos estão comentados no fim de cada notebook, na seção "Recomeçar do zero". Tabela e checkpoint da Bronze andam
+juntos: apagar só um dos dois deixa o par inconsistente.
+
+```python
+# bronze_ingestao.py
+spark.sql(f"DROP TABLE IF EXISTS {TABELA}")      # pix.bronze.municipio_raw
+dbutils.fs.rm(CKPT, recurse=True)                # /Volumes/pix/bronze/checkpoints/pix/municipio
+
+# 03_silver.py
+spark.sql(f"DROP TABLE IF EXISTS {SILVER}")      # pix.silver.transacoes_municipio
+spark.sql(f"DROP TABLE IF EXISTS {QUALIDADE}")   # pix.silver.qualidade_execucoes
+```
+
+Depois, uma carga com `inicio=202011` relê a landing inteira e reconstrói Bronze, Silver e Gold.
 
 ## Antes de enviar
 
