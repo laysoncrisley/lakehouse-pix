@@ -205,6 +205,10 @@ Por padrão o Job manda `inicio` e `fim` vazios, e o notebook entende isso como 
 
 - **Uma versão por dia.** O nome do arquivo usa a data da extração. Duas extrações no mesmo dia sobrescrevem o arquivo,
   e o Auto Loader não relê um arquivo que já viu: a versão do dia é a da primeira carga.
+- **Revisão ainda sem registro no Change Data Feed.** A Bronze mostra a fonte revisando dados (de 03/12 para 08/12/2026,
+  4.870 municípios mudaram em nov/2026, um mês já fechado), e a Silver guarda a versão mais nova. Mas ela foi recriada
+  em 08/12 já com essa versão, e o run de 09/12 trouxe os mesmos valores. O primeiro `update_postimage` aparece no
+  próximo run com dado novo (detalhes em [docs/ENTREGA.md](docs/ENTREGA.md)).
 - **O mês corrente é parcial.** Ele fica na Silver, mas a Gold o ignora.
 - **`empresas_recebedoras` é um indicador de alcance, e não um censo.** Uma empresa com operação em dois municípios
   conta duas vezes.

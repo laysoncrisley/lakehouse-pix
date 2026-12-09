@@ -195,6 +195,9 @@
   <ul class="limits">
     <li><b>Uma versão por dia.</b> Duas extrações no mesmo dia sobrescrevem o arquivo, e o Auto Loader não relê um
       arquivo que já viu.</li>
+    <li><b>Revisão ainda sem registro no Change Data Feed.</b> A fonte revisa dados (de 03/12 para 08/12/2026, 4.870
+      municípios mudaram em nov/2026, um mês já fechado), e a Silver guarda a versão mais nova. Como ela foi recriada
+      em 08/12 já com essa versão, o primeiro <code>update_postimage</code> só aparece no próximo run com dado novo.</li>
     <li><b>O mês corrente é parcial.</b> Ele fica na Silver, mas a Gold o ignora.</li>
     <li><b>Empresas recebedoras é um indicador de alcance, e não um censo.</b> Uma empresa com operação em dois
       municípios conta duas vezes.</li>

@@ -1,7 +1,7 @@
 # Entrega · Projeto final · lakehouse-pix
 
 > Rascunho da issue de entrega (template `projeto-final.yml`). Os números são de 08/12/2026, nas tabelas **recriadas**
-> depois da correção do `extraido_em`, seguindo o roteiro abaixo. Só a revisão pelo CDF espera o run do dia seguinte.
+> depois da correção do `extraido_em`, seguindo o roteiro abaixo. O run com `extrair=sim` do segundo dia é de 09/12/2026.
 
 ## Roteiro de reexecução (antes de preencher os números)
 
@@ -60,13 +60,24 @@ As duas provas vêm do run com `extrair=nao` (`databricks bundle run pipeline_pi
 | Gold × Silver: `bate` nas duas Gold | `true` | `true` (o `assert_true` passou) |
 | Grão da Gold: `linhas = chaves` nas duas | `true` | `true` |
 
-O outro lado da idempotência: quando a fonte muda, a Silver muda junto (seção 7 da Silver, sobre o Change Data Feed,
-depois de runs com `extrair=sim` em dois dias diferentes).
+O outro lado da idempotência: quando a fonte muda, a Silver muda junto. A Bronze guarda cada extração inteira,
+então as revisões da própria fonte aparecem comparando um dia com o outro:
 
-| Revisão comprovada pelo CDF | Resultado |
+| Extrações comparadas (Bronze, mesmo `(mes, municipio_ibge)`) | nov/2026 | dez/2026 |
+|---|---|---|
+| 03/12 → 08/12: municípios com algum valor diferente | 4.870 de 5.571 (mês **fechado** revisado) | 5.571 de 5.571 |
+| 08/12 → 09/12 (run de 09/12 às 09:32, `extrair=sim`) | 0 de 5.571 | 0 de 5.571 |
+| São Paulo (`3550308`), `vl_pagador_pf` | R$ 94.403.849.382,25 (03/12) → R$ 94.406.966.064,17 (08/12) | R$ 8.975.845.356,88 (03/12) → R$ 28.523.973.055,24 (08/12) |
+
+| Na Silver | Resultado |
 |---|---|
-| linhas atualizadas (`update_postimage`) | `<preencher>`, de `<preencher>` a `<preencher>` (esperado: só o mês corrente e o anterior) |
-| exemplo: São Paulo (`3550308`), mês corrente, `vl_pagador_pf` | antes R$ `<preencher>` (extração `<preencher>`) → depois R$ `<preencher>` (extração `<preencher>`) |
+| versão guardada | a mais nova com valor diferente: `extraido_em = 2026-12-08` nas 412.163 linhas (São Paulo com os valores de 08/12 acima) |
+| `MERGE` do run de 09/12 (versões 5 e 6 do `DESCRIBE HISTORY`) | inseridas 0, atualizadas 0: a extração de 09/12 é mais nova, mas tem o mesmo `_hash`, então não reescreve |
+
+O que ainda não dá para mostrar: um `update_postimage` no Change Data Feed. A Silver foi recriada em 08/12 a partir
+da Bronze inteira, já com a versão mais nova de cada linha, e o run de 09/12 às 09:32 ainda pegou da API os mesmos
+valores de 08/12 (às 09:39 a API já mostrava São Paulo em dez/2026 com R$ 32.397.299.868,25). A primeira revisão
+entra no próximo run com `extrair=sim` em outro dia e aparece na seção 7 da Silver (`table_changes`).
 
 ## Regras de data quality
 
@@ -144,9 +155,9 @@ Depois, uma carga com `inicio=202011` relê a landing inteira e reconstrói Bron
 
 O GitHub mostra a `main` por padrão, e é ela que o corretor abre. Toda a entrega está na `ajustes-entrega` até o merge.
 
-- [ ] `git push` dos commits novos da `ajustes-entrega` (o Pull Request #1 se atualiza sozinho);
-- [ ] salvar `docs/job_run.png` (tela do run com as 3 tasks verdes, **sem a URL do workspace aparecendo**);
-- [ ] salvar `docs/silver_idempotencia.png` (`DESCRIBE HISTORY` da Silver com o `MERGE` do run `extrair=nao`: 0 inseridas, 0 atualizadas);
+- [x] `git push` dos commits novos da `ajustes-entrega` (o Pull Request #1 se atualiza sozinho);
+- [x] salvar `docs/job_run.png` (tela do run com as 3 tasks verdes, **sem a URL do workspace aparecendo**);
+- [x] salvar `docs/silver_idempotencia.png` (`DESCRIBE HISTORY` da Silver com o `MERGE` do run `extrair=nao`: 0 inseridas, 0 atualizadas);
 - [ ] revisar o Pull Request #1 (`ajustes-entrega` → `main`, já aberto no GitHub) e fazer o merge;
 - [ ] conferir que a `main` mostra o README novo e as pastas `resources/` e `docs/`;
 - [ ] criar a tag `v1.0-entrega` na `main`: `git checkout main && git pull && git tag v1.0-entrega && git push origin v1.0-entrega`;
